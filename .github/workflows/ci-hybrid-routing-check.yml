@@ -1,0 +1,30 @@
+name: CI Hybrid routing safety
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/dispatch-dev-docker.yml'
+      - '.github/workflows/ci-hybrid-routing-check.yml'
+      - '.github/ci/test_dev_dispatcher.cjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/dispatch-dev-docker.yml'
+      - '.github/workflows/ci-hybrid-routing-check.yml'
+      - '.github/ci/test_dev_dispatcher.cjs'
+permissions:
+  contents: read
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify trusted workflow_run admission and legacy feature-push shutdown
+        run: node .github/ci/test_dev_dispatcher.cjs
+      - name: Validate workflow YAML with actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color -shellcheck= -pyflakes=
