@@ -48,7 +48,7 @@ jobs:
       - name: Validate release descriptions
         shell: bash
         run: |
-          VERSION=$(awk -F "'" '/^[[:space:]]*version[[:space:]]*=/{print $2;exit}' build.gradle)
+          PROJECT_VERSION=$(grep -E "^[[:space:]]*version[[:space:]]*=" build.gradle | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
           python3 .github/scripts/check-release-notes.py "v${PROJECT_VERSION}"
 
       - name: Check source terminology and package paths
@@ -128,7 +128,7 @@ jobs:
           test "${#jars[@]}" -eq 1
           mkdir -p build/gameplay-oci
           cp "${jars[0]}" build/gameplay-oci/RE-volution.jar
-          VERSION=$(grep -E "^[[:space:]]*version[[:space:]]*=" build.gradle | head -n 1 | sed -E "s/.*[\x27\"]([^\x27\"]+)[\x27\"].*/\\1/")
+          VERSION=$(awk -F "'" '/^[[:space:]]*version[[:space:]]*=/{print $2;exit}' build.gradle)
           test -n "$VERSION"
           printf "%s\n" "$VERSION" > build/gameplay-oci/version.txt
 
