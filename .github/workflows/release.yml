@@ -1,4 +1,4 @@
-name: Build and Release
+name: Gameplay CI (trusted develop build)
 
 on:
   pull_request:
