@@ -1,33 +1,32 @@
-// CI-ISOLATION-01: enforce PR-only Gameplay CI without publish or Docker dispatch.
-// Default-branch workflow_run dispatches successful PUSH builds even if
-// the upstream workflow has been renamed. PR-only prevents that trust leak.
+// CI-HYBRID-01: PR jobs must remain read-only and OCI publishing is develop-only.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ci = fs.readFileSync('.github/workflows/release.yml', 'utf8');
 const dispatcher = fs.readFileSync('.github/workflows/dispatch-dev-docker.yml', 'utf8');
-
 const trigger = ci.split(/\n(?=concurrency:)/)[0];
-assert.match(ci, /^name: Gameplay CI \(PR-only build\)$/m);
-assert.match(trigger, /^on:\s*\n  pull_request:\s*\n    branches: \[develop\]/m);
-for (const forbidden of ['  push:', '  workflow_dispatch:', '  workflow_run:', '  repository_dispatch:', '  pull_request_target:']) {
-  assert.equal(trigger.includes(forbidden), false, 'forbidden trigger: ' + forbidden);
+
+assert.ok(ci.includes('name: Gameplay CI (trusted develop build)'));
+assert.ok(trigger.includes('  pull_request:\n    branches: [develop]'));
+assert.ok(trigger.includes('  push:\n    branches: [develop]'));
+for (const bad of ['  workflow_dispatch:', '  repository_dispatch:', '  pull_request_target:', '  workflow_run:']) {
+  assert.ok(!trigger.includes(bad), 'forbidden trigger: ' + bad);
 }
-assert.match(ci, /permissions:\s*\n  contents: read/);
-assert.doesNotMatch(ci, /(?:^|\n)\s+(?:contents|packages|actions): write\s*(?:\n|$)/);
-assert.match(ci, /run: \.\/gradlew .*clean build/);
-assert.match(ci, /Verify packaged classes and resources/);
-assert.match(ci, /runs-on: ubuntu-latest/);
-assert.match(ci, /runs-on: windows-latest/);
-for (const forbidden of [
-  'docker/login-action', 'docker/build-push-action', 'gh release create',
-  'gh api', 'push: true', 'secrets.', 'RE_VOLUTION_DOCKER',
-  'Publish exact DEV gameplay package', 'Create GitHub Release',
-]) {
-  assert.equal(ci.includes(forbidden), false, 'forbidden CI side effect: ' + forbidden);
+assert.ok(ci.includes('permissions:\n  contents: read'));
+assert.ok(ci.includes('  publish-gameplay:\n    needs: [changes, build]'));
+assert.ok(ci.includes("github.event_name == 'push' &&\n      github.ref == 'refs/heads/develop'"));
+assert.ok(ci.includes('    permissions:\n      contents: read\n      packages: write'));
+assert.ok(ci.includes('actions/upload-artifact@v4'));
+assert.ok(ci.includes('actions/download-artifact@v4'));
+assert.ok(ci.includes('Publish immutable trusted Gameplay OCI digest'));
+assert.ok(ci.includes('Verify packaged classes and resources'));
+assert.ok(ci.includes('runs-on: ubuntu-latest'));
+assert.ok(ci.includes('runs-on: windows-latest'));
+for (const bad of ['secrets.', 'RE_VOLUTION_DOCKER', 'gh api', 'gh release create', 'pull_request_target:']) {
+  assert.ok(!ci.includes(bad), 'forbidden PR workflow side effect: ' + bad);
 }
-// Dispatcher runs from repository default branch, not this feature branch.
-// Critical guard is the *source event*, NOT the renamed workflow name.
-assert.match(dispatcher, /github\.event\.workflow_run\.event == 'push'/);
-assert.match(dispatcher, /workflow_run:/);
-assert.match(dispatcher, /workflows: \['Build and Release'\]/);
-console.log('Gameplay CI isolation: PR-only build, no publish, downstream push admission denied');
+assert.ok(dispatcher.includes("workflows: ['Gameplay CI (trusted develop build)']"));
+assert.ok(dispatcher.includes("github.event.workflow_run.event == 'push'"));
+assert.ok(dispatcher.includes("github.event.workflow_run.head_branch == 'develop'"));
+assert.ok(dispatcher.includes("github.event.workflow_run.head_repository.full_name == github.repository"));
+assert.ok(!dispatcher.includes("head_branch != 'main'"));
+console.log('CI-HYBRID-01: PR read-only, OCI develop-only, dispatch trusted develop-only');
