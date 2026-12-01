@@ -1,9 +1,11 @@
-name: Gameplay CI (PR-only build)
+name: Gameplay CI (trusted develop build)
 
-# CI-ISOLATION-01: no push trigger. The legacy default-branch workflow_run
-# dispatcher authorizes successful push builds, so branch pushes MUST NOT run.
+# CI-HYBRID-01: PR checks stay read-only; only trusted develop pushes publish
+# an immutable gameplay OCI input. Never run publishing on feature branch pushes.
 on:
   pull_request:
+    branches: [develop]
+  push:
     branches: [develop]
 
 concurrency:
@@ -116,3 +118,98 @@ jobs:
 
       - name: Verify packaged classes and resources
         run: python3 .github/scripts/check-structure.py build/libs/RE-volution-*.jar
+
+      - name: Stage verified gameplay JAR for immutable OCI
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t jars < <(find build/libs -maxdepth 1 -type f -name 'RE-volution-*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar')
+          test "${#jars[@]}" -eq 1
+          mkdir -p build/gameplay-oci
+          cp "${jars[0]}" build/gameplay-oci/RE-volution.jar
+
+      - name: Transfer verified JAR only for trusted develop publication
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@v4
+        with:
+          name: trusted-gameplay-jar
+          path: build/gameplay-oci/RE-volution.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-gameplay:
+    needs: [changes, build]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/develop' &&
+      needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download checked Gameplay JAR from trusted build
+        uses: actions/download-artifact@v4
+        with:
+          name: trusted-gameplay-jar
+          path: build/gameplay-oci
+
+      - name: Prepare immutable gameplay OCI metadata
+        id: game
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAR=build/gameplay-oci/RE-volution.jar
+          test -s "$JAR"
+          HASH=$(sha256sum "$JAR" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$JAR")
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          cat > build/gameplay-oci/Dockerfile <<'EOF'
+          FROM scratch
+          ARG MOD_SHA
+          ARG MOD_REF
+          ARG MOD_VERSION
+          ARG MOD_JAR_SHA256
+          ARG MOD_JAR_SIZE
+          ARG MOD_SOURCE_RUN_ID
+          ARG MOD_SOURCE_RUN_ATTEMPT
+          LABEL org.opencontainers.image.title="RE-volution DEV Gameplay" \\
+                org.opencontainers.image.source="https://github.com/Theyyk/re-volution-mod" \\
+                org.opencontainers.image.revision="${MOD_SHA}" \\
+                re.vol.mod.ref="${MOD_REF}" \\
+                re.vol.mod.version="${MOD_VERSION}" \\
+                re.vol.mod.jar.sha256="${MOD_JAR_SHA256}" \\
+                re.vol.mod.jar.size="${MOD_JAR_SIZE}" \\
+                re.vol.mod.source.run-id="${MOD_SOURCE_RUN_ID}" \\
+                re.vol.mod.source.run-attempt="${MOD_SOURCE_RUN_ATTEMPT}"
+          COPY RE-volution.jar /RE-volution.jar
+          EOF
+
+      - name: Log in to GHCR for immutable Gameplay OCI
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Publish immutable trusted Gameplay OCI digest
+        uses: docker/build-push-action@v6
+        with:
+          context: build/gameplay-oci
+          file: build/gameplay-oci/Dockerfile
+          push: true
+          provenance: false
+          tags: ghcr.io/theyyk/re-volution-gameplay-dev:sha-${{ github.sha }}
+          build-args: |
+            MOD_SHA=${{ github.sha }}
+            MOD_REF=develop
+            MOD_VERSION=2.13.0
+            MOD_JAR_SHA256=${{ steps.game.outputs.hash }}
+            MOD_JAR_SIZE=${{ steps.game.outputs.size }}
+            MOD_SOURCE_RUN_ID=${{ github.run_id }}
+            MOD_SOURCE_RUN_ATTEMPT=${{ github.run_attempt }}
