@@ -112,7 +112,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build mod
-        run: ./gradlew -Dnet.minecraftforge.gradle.check.certs=false clean build --build-cache
+        run: ./gradlew -Dnet.minecraftforge.gradle.check.certs=false clean build --build-cache --info --stacktrace
 
       - name: Verify packaged classes and resources
         run: python3 .github/scripts/check-structure.py build/libs/RE-volution-*.jar
