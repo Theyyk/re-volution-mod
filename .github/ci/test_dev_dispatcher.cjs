@@ -28,5 +28,6 @@ assert.equal(accepts({head_repository: {full_name: 'fork/re-volution-mod'}}), fa
 assert.ok(workflow.includes("workflows: ['Gameplay CI (trusted develop build)']"));
 assert.ok(workflow.includes('event_type:"mod-dev-build"'));
 assert.ok(!release.includes('      - "**"'), 'legacy branch wildcard must not spend CI');
+assert.ok(release.startsWith('name: Gameplay CI (trusted develop build)\n'), 'default workflow identity must match trusted develop');
 assert.ok(release.includes('    tags:\n      - "v*"'), 'stable tags retained');
 console.log('CI-HYBRID-01: default dispatcher only accepts trusted develop; tag release retained');
