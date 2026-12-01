@@ -48,7 +48,7 @@ jobs:
       - name: Validate release descriptions
         shell: bash
         run: |
-          PROJECT_VERSION=$(grep -E "^[[:space:]]*version[[:space:]]*=" build.gradle | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
+          VERSION=$(awk -F "'" '/^[[:space:]]*version[[:space:]]*=/{print $2;exit}' build.gradle)
           python3 .github/scripts/check-release-notes.py "v${PROJECT_VERSION}"
 
       - name: Check source terminology and package paths
@@ -181,14 +181,14 @@ jobs:
           ARG MOD_JAR_SIZE
           ARG MOD_SOURCE_RUN_ID
           ARG MOD_SOURCE_RUN_ATTEMPT
-          LABEL org.opencontainers.image.title="RE-volution DEV Gameplay" \\
-                org.opencontainers.image.source="https://github.com/Theyyk/re-volution-mod" \\
-                org.opencontainers.image.revision="${MOD_SHA}" \\
-                re.vol.mod.ref="${MOD_REF}" \\
-                re.vol.mod.version="${MOD_VERSION}" \\
-                re.vol.mod.jar.sha256="${MOD_JAR_SHA256}" \\
-                re.vol.mod.jar.size="${MOD_JAR_SIZE}" \\
-                re.vol.mod.source.run-id="${MOD_SOURCE_RUN_ID}" \\
+          LABEL org.opencontainers.image.title="RE-volution DEV Gameplay" \
+                org.opencontainers.image.source="https://github.com/Theyyk/re-volution-mod" \
+                org.opencontainers.image.revision="${MOD_SHA}" \
+                re.vol.mod.ref="${MOD_REF}" \
+                re.vol.mod.version="${MOD_VERSION}" \
+                re.vol.mod.jar.sha256="${MOD_JAR_SHA256}" \
+                re.vol.mod.jar.size="${MOD_JAR_SIZE}" \
+                re.vol.mod.source.run-id="${MOD_SOURCE_RUN_ID}" \
                 re.vol.mod.source.run-attempt="${MOD_SOURCE_RUN_ATTEMPT}"
           COPY RE-volution.jar /RE-volution.jar
           EOF
