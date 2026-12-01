@@ -128,13 +128,16 @@ jobs:
           test "${#jars[@]}" -eq 1
           mkdir -p build/gameplay-oci
           cp "${jars[0]}" build/gameplay-oci/RE-volution.jar
+          VERSION=$(grep -E "^[[:space:]]*version[[:space:]]*=" build.gradle | head -n 1 | sed -E "s/.*[\x27\"]([^\x27\"]+)[\x27\"].*/\\1/")
+          test -n "$VERSION"
+          printf "%s\n" "$VERSION" > build/gameplay-oci/version.txt
 
       - name: Transfer verified JAR only for trusted develop publication
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         uses: actions/upload-artifact@v4
         with:
           name: trusted-gameplay-jar
-          path: build/gameplay-oci/RE-volution.jar
+          path: build/gameplay-oci/
           if-no-files-found: error
           retention-days: 1
 
@@ -166,6 +169,9 @@ jobs:
           SIZE=$(stat -c%s "$JAR")
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          VERSION=$(cat build/gameplay-oci/version.txt)
+          [[ "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cat > build/gameplay-oci/Dockerfile <<'EOF'
           FROM scratch
           ARG MOD_SHA
@@ -208,7 +214,7 @@ jobs:
           build-args: |
             MOD_SHA=${{ github.sha }}
             MOD_REF=develop
-            MOD_VERSION=2.13.0
+            MOD_VERSION=${{ steps.game.outputs.version }}
             MOD_JAR_SHA256=${{ steps.game.outputs.hash }}
             MOD_JAR_SIZE=${{ steps.game.outputs.size }}
             MOD_SOURCE_RUN_ID=${{ github.run_id }}
