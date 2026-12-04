@@ -169,7 +169,7 @@ public final class RuneEffectBalanceService {
                     || !template.equals(effect.type.name())) {
                 throw new IllegalStateException("structural binding mismatch " + binding);
             }
-            String key = "runes.native.provisional." + template + ".";
+            String key = "runes.native.provisional." + template.toLowerCase(Locale.ROOT) + ".";
             if (!"PROVISIONAL".equals(nativeRequired(key + "status"))) {
                 throw new IllegalStateException("missing PROVISIONAL marker " + key);
             }

@@ -48,7 +48,7 @@ public final class RuneNativeProvisionalBalanceTest {
         double initial = resolver.runtimeEffects(RuneCollectionId.COLLECTION_02, 0, 1, 0).get(0).primaryValue;
         assertEquals(0.2D, initial, 0.000001D);
 
-        String valueKey = "runes.native.provisional.DAMAGE_FLAT.rank.1.primary";
+        String valueKey = "runes.native.provisional.damage_flat.rank.1.primary";
         Map<String, String> changed = new HashMap<>(balance.getActiveSnapshot().getConfig().getValues());
         changed.put(valueKey, "0.7");
         activateValues(balance, changed);
@@ -73,7 +73,7 @@ public final class RuneNativeProvisionalBalanceTest {
         assertFalse(resolver.effects(RuneCollectionId.COLLECTION_02, 0, 1, 0).isEmpty());
 
         changed.put(key, "DECAY");
-        changed.remove("runes.native.provisional.DAMAGE_MULTIPLIER.rank.1.primary");
+        changed.remove("runes.native.provisional.damage_multiplier.rank.1.primary");
         activateValues(balance, changed);
         assertTrue(resolver.runtimeEffects(RuneCollectionId.COLLECTION_02, 0, 1, 0).isEmpty());
     }
@@ -85,8 +85,8 @@ public final class RuneNativeProvisionalBalanceTest {
         double before = resolver.runtimeEffects(RuneCollectionId.COLLECTION_02, 0, 1, 10).get(0).primaryValue;
         assertEquals(0.22D, before, 0.000001D);
         Map<String, String> changed = new HashMap<>(balance.getActiveSnapshot().getConfig().getValues());
-        changed.put("runes.native.provisional.DAMAGE_FLAT.enhancement_step", "0.10");
-        changed.put("runes.native.provisional.DAMAGE_FLAT.cap", "0.3");
+        changed.put("runes.native.provisional.damage_flat.enhancement_step", "0.10");
+        changed.put("runes.native.provisional.damage_flat.cap", "0.3");
         activateValues(balance, changed);
         assertEquals(0.3D,
                 resolver.runtimeEffects(RuneCollectionId.COLLECTION_02, 0, 1, 10).get(0).primaryValue, 0.000001D);

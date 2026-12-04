@@ -7,7 +7,7 @@
 ## Architecture
 
 - Java structural catalog: stable `collection_XX/slot_YY`, ordered effect type and channel. No native coefficients in Java.
-- Balance Core overlay: `runes.collection_XX.native.slot.<0..25>.effect.<1..n>.{type,channel,template}` explicit 289 bindings; references `runes.native.provisional.<effect_type>.*` shared typed templates.
+- Balance Core overlay: `runes.collection_XX.native.slot.<0..25>.effect.<1..n>.{type,channel,template}` explicit 289 bindings; references `runes.native.provisional.<lowercase_effect_type>.*` shared typed templates.
 - Every numerical template has `status=PROVISIONAL`, rank 1..4 primary values, units, enhancement mode/step, cap, stacking policy, max_stacks, trigger, condition, delay/duration. Changing Balance Core values changes runtime, without Java changes.
 - New native resolver compares each binding against immutable RE-native type/channel before evaluating; **never** calls `technical_status` for C02-C07. C01 preserves existing `runes.poison` namespace and old resolver.
 - Runtime returns an **empty effect list for the entire native slot** if any binding is missing, mistyped, invalid or outside bounds; one diagnostic per slot is printed; `nativeDiagnostics()` performs complete four-rank coverage checks.
