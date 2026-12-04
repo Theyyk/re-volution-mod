@@ -10,6 +10,7 @@ import com.example.revolution.rune.repository.RuneEnhancementRepository;
 import com.example.revolution.rune.repository.RuneRecord;
 import com.example.revolution.rune.rules.RuneCombatMath;
 import com.example.revolution.rune.rules.RuneDamageMath;
+import com.example.revolution.rune.rules.RuneEffectStacking;
 import com.example.revolution.rune.state.RuneCombatState;
 import com.example.revolution.rune.state.RuneInventory;
 import java.util.EnumMap;
@@ -130,7 +131,7 @@ public final class RuneCombatService {
                 if (effect.type == RuneEffectBalanceService.EffectType.ENHANCEMENT_EFFECTIVENESS
                         && target == null) {
                     for (RuneDamageChannel channel : RuneDamageChannel.values()) {
-                        multiply(enhancementEffectiveness, channel, effect.primaryValue);
+                        mergeEnhancement(enhancementEffectiveness, channel, effect);
                     }
                     continue;
                 }
@@ -138,7 +139,7 @@ public final class RuneCombatService {
                 if (effect.type == RuneEffectBalanceService.EffectType.EFFECTIVENESS) {
                     multiply(effectiveness, target, effect.primaryValue);
                 } else if (effect.type == RuneEffectBalanceService.EffectType.ENHANCEMENT_EFFECTIVENESS) {
-                    multiply(enhancementEffectiveness, target, effect.primaryValue);
+                    mergeEnhancement(enhancementEffectiveness, target, effect);
                 }
             }
         }
@@ -192,18 +193,22 @@ public final class RuneCombatService {
                             value += targetedBasePower.getOrDefault(effect.group, 0.0D) * effect.targetedPowerScale;
                         }
                         if (effect.statType == RuneStatType.CLICK_CRIT_CHANCE) {
-                            aggregate.critChancePercent = Math.max(aggregate.critChancePercent, value);
+                            aggregate.critChancePercent = RuneEffectStacking.apply(
+                                    effect.stacking, aggregate.critChancePercent, value);
                         } else if (effect.statType == RuneStatType.CLICK_CRIT_DAMAGE_MULTIPLIER) {
-                            aggregate.critDamageMultiplier = Math.max(aggregate.critDamageMultiplier, value);
+                            aggregate.critDamageMultiplier = RuneEffectStacking.apply(
+                                    effect.stacking, aggregate.critDamageMultiplier, value);
                         } else {
                             accumulate(aggregate.damage, effect.statType, value);
                         }
                         break;
                     case PROC_CHANCE:
-                        aggregate.clickProcChancePercent = Math.max(aggregate.clickProcChancePercent, primary);
+                        aggregate.clickProcChancePercent = RuneEffectStacking.apply(
+                                effect.stacking, aggregate.clickProcChancePercent, primary);
                         break;
                     case PROC_DAMAGE_MULTIPLIER:
-                        aggregate.clickProcDamageMultiplier = Math.max(aggregate.clickProcDamageMultiplier, primary);
+                        aggregate.clickProcDamageMultiplier = RuneEffectStacking.apply(
+                                effect.stacking, aggregate.clickProcDamageMultiplier, primary);
                         break;
                     case CLICK_DAMAGE_PROC:
                         if (collectionId == RuneCollectionId.COLLECTION_01
@@ -355,6 +360,19 @@ public final class RuneCombatService {
 
     private int enhancementLevel(int[] levels, int rune) {
         return levels != null && rune >= 0 && rune < levels.length ? Math.max(0, levels[rune]) : 0;
+    }
+
+    private void mergeEnhancement(Map<RuneDamageChannel, Double> values,
+                                  RuneDamageChannel channel,
+                                  RuneEffectBalanceService.ResolvedEffect effect) {
+        if (channel == null || effect == null) return;
+        double existing = values.getOrDefault(channel, 1.0D);
+        if (effect.stacking == null) {
+            multiply(values, channel, effect.primaryValue); // Existing C01/legacy path.
+        } else {
+            values.put(channel, RuneEffectStacking.apply(
+                    effect.stacking, existing, effect.primaryValue));
+        }
     }
 
     private void multiply(Map<RuneDamageChannel, Double> values, RuneDamageChannel channel, double multiplier) {
