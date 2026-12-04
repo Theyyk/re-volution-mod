@@ -42,6 +42,34 @@ class ArchitectureGuardTest(unittest.TestCase):
         self.assertTrue(architecture.violations('RandomManager.java', 'class RandomManager {}'))
         self.assertFalse(architecture.violations('RevolutionMod.java', 'class RevolutionMod {}'))
 
+    def test_mastery_refresh_exchange_layout_regression(self):
+        screen = (Path(__file__).resolve().parents[2] /
+                  'src/main/java/com/example/revolution/client/MasteryGuiScreen.java').read_text(
+                      encoding='utf-8')
+        layout = screen.split('public void refreshButtons()', 1)[1].split(
+            'private static boolean contains(', 1)[0]
+        # Explicit button identity: sizing Refresh must never mutate Exchange.
+        self.assertIn('GuiButton refresh = new GuiButton(20,', layout)
+        self.assertIn('buttonList.add(refresh);', layout)
+        self.assertIn('GuiButton exchange = new GuiControls.PanelButton(30,', layout)
+        self.assertIn('buttonList.add(exchange);', layout)
+        self.assertLess(layout.index('buttonList.add(refresh);'),
+                        layout.index('GuiButton exchange ='))
+        self.assertNotIn('buttonList.get(buttonList.size() - 1)', layout)
+        # Stable header hitbox; the footer is on a separate row for active runs.
+        self.assertIn('x + w - 95, y + 8, 85, 18, "Обмен"', layout)
+        self.assertIn('active ? footerY - 26 : footerY', layout)
+        self.assertIn('refresh.x = x + w - refresh.width - 9;', layout)
+        self.assertIn('refresh.width = Math.min(100, Math.max(60, w - premiumWidth - 27));', layout)
+        # At supported panel widths, Premium/Refresh rectangles do not overlap.
+        for w in (175, 200, 260, 360, 520):
+            premium_width = min(180, max(65, w - 120))
+            refresh_width = min(100, max(60, w - premium_width - 27))
+            premium_right = 9 + premium_width
+            refresh_left = w - refresh_width - 9
+            self.assertGreaterEqual(refresh_left, premium_right)
+            self.assertLessEqual(refresh_left + refresh_width, w - 9)
+
     def test_resource_text_is_portable_and_binary_stays_exact(self):
         self.assertEqual(architecture.resource_digest('moss_turtle.palette.txt', b'palette\r\n'),
                          architecture.resource_digest('moss_turtle.palette.txt', b'palette\n'))
