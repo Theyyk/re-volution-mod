@@ -53,7 +53,8 @@ public final class RuneFoundationRuntimeBoundaryTest {
         assertEquals(coins, rewards.percentFor(player, "coins"), 0.000001D);
         unlocked[0] = EnumSet.of(RuneCollectionId.COLLECTION_02);
         assertEquals(0.0D, combat.resolveStable(player).clickFlat, 0.000001D);
-        assertEquals(0.0D, rewards.percentFor(player, "coins"), 0.000001D);
+        assertEquals(0.3D, rewards.percentFor(player, "coins"), 0.000001D,
+                "C02 rank-3 PROVISIONAL gold remains when C01 is locked");
     }
 
     @Test
