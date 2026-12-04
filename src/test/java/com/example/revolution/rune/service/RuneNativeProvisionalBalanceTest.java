@@ -93,6 +93,18 @@ public final class RuneNativeProvisionalBalanceTest {
     }
 
     @Test
+    void incompatibleStackingPolicyFailsClosedRatherThanRewritingBalanceRules() {
+        BalanceService balance = BalanceBootstrap.activateBundledDefaults();
+        RuneEffectBalanceService resolver = new RuneEffectBalanceService(balance);
+        Map<String, String> changed = new HashMap<>(balance.getActiveSnapshot().getConfig().getValues());
+        changed.put("runes.native.provisional.damage_multiplier.stacking", "MAX");
+        activateValues(balance, changed);
+        assertTrue(resolver.runtimeEffects(RuneCollectionId.COLLECTION_02, 0, 1, 0).isEmpty(),
+                "existing PRODUCT consumer must not silently implement MAX");
+        assertFalse(resolver.nativeDiagnostics().isEmpty());
+    }
+
+    @Test
     void originalC01EffectsStayUnchangedWithNativeOverlay() {
         RuneEffectBalanceService resolver = new RuneEffectBalanceService(BalanceBootstrap.activateBundledDefaults());
         assertEquals(8.0D, resolver.runtimeEffects(RuneCollectionId.COLLECTION_01, 0, 1, 0)

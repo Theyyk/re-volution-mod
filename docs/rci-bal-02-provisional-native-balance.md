@@ -32,7 +32,7 @@
 
 ## Scaling and technical bounds
 
-`enhancement_step=0.01` per slot level in Balance Core. For additive effects: `value = min(cap, baseRank * (1 + enhancementLevel * step))`. For multipliers: `value = min(cap, 1 + (baseRank - 1) * (1 + enhancementLevel * step))`. These are temporary formula forms configured with `enhancement_mode`; no individual tuning. All supported numeric values must be finite, nonnegative and within configured caps. Chance/duration multipliers are **PENDING**, not active. Existing mechanics continue to determine aggregate damage stacking: flats SUM, same-channel multipliers PRODUCT, vulnerability SUM, reward percentages SUM; per-component caps apply before aggregation.
+`enhancement_step=0.01` per slot level in Balance Core. For additive effects: `value = min(cap, baseRank * (1 + enhancementLevel * step))`. For multipliers: `value = min(cap, 1 + (baseRank - 1) * (1 + enhancementLevel * step))`. These are temporary formula forms configured with `enhancement_mode`; no individual tuning. All supported numeric values must be finite, nonnegative and within configured caps. An active type/stacking policy unsupported by its existing Gameplay consumer causes an explicit fail-closed result; Balance Core policy is never silently overridden by Java. Chance/duration multipliers are **PENDING**, not active. Existing mechanics continue to determine aggregate damage stacking: flats SUM, same-channel multipliers PRODUCT, vulnerability SUM, reward percentages SUM; per-component caps apply before aggregation.
 
 **Known limitation:** global cross-collection caps and final stacking equations need a separate Owner Balance Decision and RCI-MAP-03-B; this PR deliberately does not change C01 arithmetic. No Final Balance or TTK claim. No DEV/PROD.
 

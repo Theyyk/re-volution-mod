@@ -209,6 +209,14 @@ public final class RuneEffectBalanceService {
                 throw new IllegalStateException("runtime readiness mismatch " + key);
             }
             if (!supported) continue;
+            // Balance Core chooses the policy. Existing Gameplay consumers
+            // implement only these combinations; reject any unsupported
+            // mutation instead of silently applying a different Java rule.
+            String supportedStacking = effect.type == RuneEffectType.DAMAGE_MULTIPLIER
+                    ? "PRODUCT" : "SUM";
+            if (!supportedStacking.equals(stacking)) {
+                throw new IllegalStateException("unsupported active stacking policy " + key + stacking);
+            }
             double factor = 1.0D + Math.max(0, enhancementLevel) * step;
             double scaled = "DELTA_FROM_ONE".equals(mode)
                     ? 1.0D + (raw - 1.0D) * factor : raw * factor;
