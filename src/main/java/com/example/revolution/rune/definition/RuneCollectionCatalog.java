@@ -30,11 +30,10 @@ public final class RuneCollectionCatalog {
         EnumMap<RuneCollectionId, RuneCollectionDefinition> result = new EnumMap<>(RuneCollectionId.class);
         result.put(RuneCollectionId.COLLECTION_01, primaryCollection());
 
-        RuneReferenceTheme[] themes = RuneReferenceTheme.values();
-        RuneCollectionId[] ids = RuneCollectionId.values();
-        for (int index = 1; index < ids.length; index++) {
-            RuneReferenceTheme theme = themes[index];
-            result.put(ids[index], technicalCollection(ids[index], theme));
+        for (RuneCollectionId id : RuneCollectionId.values()) {
+            if (id != RuneCollectionId.COLLECTION_01) {
+                result.put(id, nativeCollection(id));
+            }
         }
         return Collections.unmodifiableMap(result);
     }
@@ -136,82 +135,16 @@ public final class RuneCollectionCatalog {
         }
     }
 
-    private static RuneCollectionDefinition technicalCollection(
-            RuneCollectionId id, RuneReferenceTheme theme) {
-        RuneDamageChannel channel = theme.channel();
+    private static RuneCollectionDefinition nativeCollection(RuneCollectionId id) {
         List<RuneDefinition> runes = new ArrayList<>(RuneLayoutDefinition.SLOTS_PER_COLLECTION);
         for (int ordinal = 1; ordinal <= RuneLayoutDefinition.SLOTS_PER_COLLECTION; ordinal++) {
-            String suffix = twoDigits(ordinal);
-            String channelKey = channel.name().toLowerCase(java.util.Locale.ROOT);
+            RuneSlotId slot = RuneSlotId.ofOrdinal(ordinal);
             runes.add(new RuneDefinition(
-                    id,
-                    RuneSlotId.ofOrdinal(ordinal),
-                    id.id() + "_slot_" + suffix,
-                    id.id() + "_slot_" + suffix,
-                    technicalEffects(channel, channelKey, ordinal)));
+                    id, slot, id.id() + "_slot_" + twoDigits(ordinal),
+                    id.id() + "_slot_" + twoDigits(ordinal),
+                    RuneEffectContractCatalog.effects(id, slot)));
         }
         return new RuneCollectionDefinition(id, id.id(), runes);
-    }
-
-    private static List<RuneEffectDefinition> technicalEffects(
-            RuneDamageChannel channel, String channelKey, int ordinal) {
-        List<RuneEffectDefinition> effects = new ArrayList<>();
-        if (ordinal <= 7) {
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.DAMAGE_FLAT, channel, 0.0D));
-        } else if (ordinal <= 10) {
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.DAMAGE_MULTIPLIER, channel, 1.0D));
-        } else if (ordinal == 11) {
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.VULNERABILITY, channel, 0.0D));
-        } else if (ordinal == 12) {
-            effects.add(RuneEffectDefinition.scalar(RuneEffectType.ALL_DAMAGE_MULTIPLIER, 1.0D));
-        } else if (ordinal == 13) {
-            effects.add(new RuneEffectDefinition(
-                    RuneEffectType.TARGETED_POWER, channel, channelKey + "_flat_01", null, null,
-                    0.0D, 0.0D, 0.0D));
-        } else if (ordinal == 14) {
-            effects.add(new RuneEffectDefinition(
-                    RuneEffectType.PROC_CHANCE, channel, channel.name(), "HIT_MOB", null,
-                    0.0D, 0.0D, 0.0D));
-            effects.add(new RuneEffectDefinition(
-                    RuneEffectType.PROC_DAMAGE_MULTIPLIER, channel, channel.name(), "HIT_MOB", null,
-                    1.0D, 0.0D, 0.0D));
-        } else if (ordinal == 15) {
-            effects.add(new RuneEffectDefinition(
-                    RuneEffectType.TEMPORARY_DAMAGE_MULTIPLIER, null, "ALL_DAMAGE", "HIT_MOB", null,
-                    1.0D, 0.0D, 1.0D));
-        } else if (ordinal == 16) {
-            effects.add(RuneEffectDefinition.scalar(RuneEffectType.ALL_DAMAGE_MULTIPLIER, 1.0D));
-        } else if (ordinal == 17) {
-            effects.add(RuneEffectDefinition.scalar(RuneEffectType.MONSTER_GOLD_MULTIPLIER, 1.0D));
-        } else if (ordinal == 18) {
-            effects.add(RuneEffectDefinition.scalar(RuneEffectType.MONSTER_RESOURCE_MULTIPLIER, 1.0D));
-        } else if (ordinal == 19) {
-            effects.add(RuneEffectDefinition.scalar(RuneEffectType.PET_XP_MULTIPLIER, 1.0D));
-        } else if (ordinal == 20) {
-            effects.add(new RuneEffectDefinition(
-                    RuneEffectType.DELAYED_DAMAGE_BONUS, channel, channel.name(), "HIT_MOB", "TARGET_ALIVE",
-                    1.0D, 0.0D, 1.0D));
-        } else if (ordinal == 21) {
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.EFFECTIVENESS, channel, 1.0D));
-        } else if (ordinal == 22) {
-            effects.add(new RuneEffectDefinition(
-                    RuneEffectType.TEMPORARY_EFFECT_DURATION, channel, channel.name(), null, null,
-                    1.0D, 0.0D, 0.0D));
-        } else if (ordinal == 23) {
-            effects.add(new RuneEffectDefinition(
-                    RuneEffectType.ENHANCEMENT_EFFECTIVENESS, channel, channel.name(), null, null,
-                    1.0D, 0.0D, 0.0D));
-        } else if (ordinal == 24) {
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.DAMAGE_MULTIPLIER, channel, 1.0D));
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.DAMAGE_MULTIPLIER, RuneDamageChannel.CLICK, 1.0D));
-        } else if (ordinal == 25) {
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.DAMAGE_FLAT, channel, 0.0D));
-            effects.add(RuneEffectDefinition.scalar(RuneEffectType.MONSTER_RESOURCE_MULTIPLIER, 1.0D));
-        } else {
-            effects.add(RuneEffectDefinition.damage(RuneEffectType.DAMAGE_MULTIPLIER, channel, 1.0D));
-            effects.add(RuneEffectDefinition.scalar(RuneEffectType.ALL_DAMAGE_MULTIPLIER, 1.0D));
-        }
-        return effects;
     }
 
     private static double neutralValue(RuneStatType type) {

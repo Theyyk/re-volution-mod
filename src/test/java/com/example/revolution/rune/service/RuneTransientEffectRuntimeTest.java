@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public final class RuneTransientEffectRuntimeTest {
     @Test
-    void resolvesDelayedEffectOnlyFromUnlockedFactualRuneState() {
+    void doesNotScheduleUnapprovedHistoricalDelayedEffect() {
         UUID player = UUID.randomUUID();
         PlayerRepository players = (PlayerRepository) Proxy.newProxyInstance(
                 PlayerRepository.class.getClassLoader(),
@@ -46,15 +46,10 @@ public final class RuneTransientEffectRuntimeTest {
         RuneTransientEffectRuntime runtime = new RuneTransientEffectRuntime(players, enhancements, effects, combat);
 
         List<RuneTransientEffectRuntime.DelayedEffectDescriptor> resolved = runtime.resolveDelayedEffects(player);
-        assertEquals(1, resolved.size());
-        RuneTransientEffectRuntime.DelayedEffectDescriptor effect = resolved.get(0);
-        assertEquals(RuneCollectionId.COLLECTION_06, effect.collectionId);
-        assertEquals(19, effect.runeIndex);
-        assertEquals(RuneDamageChannel.BURNING, effect.channel);
-        assertEquals(1.08D, effect.multiplier, 0.000001D);
-        assertEquals(40L, effect.delayTicks);
-        assertEquals("HIT_MOB", effect.trigger);
-        assertEquals("TARGET_ALIVE", effect.condition);
+        assertEquals(0, resolved.size(), "pending C06 delayed template must not execute");
+        assertEquals(1, effects.effects(RuneCollectionId.COLLECTION_06, 19, 2, 0).size(),
+                "historic Balance definition is preserved only for audit");
+        assertEquals(0, effects.runtimeEffects(RuneCollectionId.COLLECTION_06, 19, 2, 0).size());
     }
 
     private static Object defaultValue(Class<?> type) {

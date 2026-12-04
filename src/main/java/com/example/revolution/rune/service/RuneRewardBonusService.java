@@ -12,7 +12,7 @@ import com.example.revolution.rune.state.RuneInventory;
 import java.util.List;
 import java.util.UUID;
 
-/** Resolves server-authoritative rune reward stats for the player's active rune collection. */
+/** Resolves server-authoritative rune reward stats for the player's unlocked collections. */
 public final class RuneRewardBonusService {
     private final PlayerRepository players;
     private final RuneEnhancementRepository enhancements;
@@ -34,40 +34,56 @@ public final class RuneRewardBonusService {
         this.effectBalance = effectBalance;
     }
 
+    /** All unlocked rune collections contribute; the active collection is display/selection only. */
     public double percentFor(UUID uuid, String resource) {
         RuneStatType targetType = MobRewardBonus.statTypeFor(resource);
         if (uuid == null || targetType == null) return 0.0D;
 
-        int collectionIndex = players.getActiveCollection(uuid);
-        RuneCollectionId collectionId = RuneCollectionId.fromLegacyIndex(collectionIndex);
-        if (collectionId == null || !isCollectionUnlocked(uuid, collectionId)) return 0.0D;
-
-        RuneInventory inventory = new RuneInventory();
-        List<RuneRecord> runes = players.getRunesInCollection(uuid, collectionIndex);
-        for (RuneRecord rune : runes) {
-            if (rune == null) continue;
-            inventory.set(rune.slot, rune.runeIndex, rune.layer);
-        }
-
-        int[] enhancementLevels = enhancements.getLevels(uuid, collectionIndex);
         double total = 0.0D;
-        for (int rune = 0; rune < RuneInventory.BOOST_TYPE_COUNT; rune++) {
-            RuneInventory.Entry owned = inventory.getBoost(rune);
-            if (owned == null) continue;
-            int enhancementLevel = enhancementLevels != null && rune < enhancementLevels.length
-                    ? Math.max(0, enhancementLevels[rune]) : 0;
-            for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.effects(
-                    collectionId, rune, owned.layer, enhancementLevel)) {
-                if (effect.type != RuneEffectBalanceService.EffectType.STAT || effect.statType != targetType) continue;
-                total += effect.primaryValue;
+        for (RuneCollectionId collectionId : eligibleCollections(uuid)) {
+            int collectionIndex = collectionId.legacyIndex();
+            RuneInventory inventory = new RuneInventory();
+            List<RuneRecord> runes = players.getRunesInCollection(uuid, collectionIndex);
+            if (runes == null) continue;
+            for (RuneRecord rune : runes) {
+                if (rune != null) inventory.set(rune.slot, rune.runeIndex, rune.layer);
+            }
+
+            int[] enhancementLevels = enhancements.getLevels(uuid, collectionIndex);
+            for (int rune = 0; rune < RuneInventory.BOOST_TYPE_COUNT; rune++) {
+                RuneInventory.Entry owned = inventory.getBoost(rune);
+                if (owned == null) continue;
+                int enhancementLevel = enhancementLevels != null && rune < enhancementLevels.length
+                        ? Math.max(0, enhancementLevels[rune]) : 0;
+                for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.runtimeEffects(
+                        collectionId, rune, owned.layer, enhancementLevel)) {
+                    if (effect.type != RuneEffectBalanceService.EffectType.STAT
+                            || effect.statType != targetType) continue;
+                    total += effect.primaryValue;
+                }
             }
         }
         return Double.isFinite(total) ? Math.max(0.0D, total) : 0.0D;
     }
 
-    private boolean isCollectionUnlocked(UUID uuid, RuneCollectionId collectionId) {
-        if (collectionId == null) return false;
-        if (!(players instanceof RuneCollectionStateRepository)) return true;
-        return ((RuneCollectionStateRepository) players).getUnlockedCollections(uuid).contains(collectionId);
+    private java.util.List<RuneCollectionId> eligibleCollections(UUID uuid) {
+        java.util.List<RuneCollectionId> result = new java.util.ArrayList<>();
+        if (players instanceof RuneCollectionStateRepository) {
+            java.util.Set<RuneCollectionId> unlocked =
+                    ((RuneCollectionStateRepository) players).getUnlockedCollections(uuid);
+            if (unlocked == null) return result;
+            for (RuneCollectionId id : RuneCollectionId.values()) {
+                if (unlocked.contains(id)) result.add(id);
+            }
+            return result;
+        }
+        // Legacy collection presence is the only available acquired-collection
+        // signal. Match Combat; activeDeck is selection/display only.
+        java.util.List<String> names = players.getCollectionNames(uuid);
+        if (names == null) return result;
+        for (int i = 0; i < Math.min(names.size(), RuneCollectionId.values().length); i++) {
+            result.add(RuneCollectionId.fromLegacyIndex(i));
+        }
+        return result;
     }
 }
