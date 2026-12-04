@@ -114,6 +114,7 @@ import com.example.revolution.rune.service.RuneEnhancementBalanceService;
 import com.example.revolution.rune.service.RuneEnhancementPlanningService;
 import com.example.revolution.rune.service.RuneEnhancementService;
 import com.example.revolution.rune.service.RuneMobEffectService;
+import com.example.revolution.rune.service.RuneNativeModifierService;
 import com.example.revolution.rune.service.RunePrestigeResetService;
 import com.example.revolution.rune.service.RunePurchaseBalanceService;
 import com.example.revolution.rune.service.RunePurchaseService;
@@ -302,6 +303,10 @@ public final class ServerServices implements AutoCloseable {
         MobRepository storedMobRepository = new MongoMobRepository(connection, persistentGameplay);
         MobRepository mobRepository = new BalanceAwareMobRepository(storedMobRepository, new MobBalanceService(balance));
         RuneEffectBalanceService effectBalance = new RuneEffectBalanceService(balance);
+        RuneNativeModifierService runeNativeModifiers = new RuneNativeModifierService(players, enhancements, effectBalance);
+        effects.register(runeNativeModifiers);
+        gods.setRuneDurationMultiplier(runeNativeModifiers::godBuffDurationMultiplier);
+        godAutomation.setRuneDurationMultiplier(runeNativeModifiers::godBuffDurationMultiplier);
         combat = new RuneCombatService(players, enhancements, combatState, effectBalance);
         runeTransientEffects = new RuneTransientEffectRuntime(players, enhancements, effectBalance, combat);
         RuneMobEffectService runeEffects = new RuneMobEffectService(
