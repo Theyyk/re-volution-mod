@@ -36,7 +36,8 @@ public final class RuneEffectContractCatalog {
                 || type == RuneEffectType.MONSTER_RESOURCE_MULTIPLIER
                 || type == RuneEffectType.DELAYED_DAMAGE_BONUS
                 || type == RuneEffectType.PROC_CHANCE
-                || type == RuneEffectType.PROC_DAMAGE_MULTIPLIER;
+                || type == RuneEffectType.PROC_DAMAGE_MULTIPLIER
+                || type == RuneEffectType.ENHANCEMENT_EFFECTIVENESS;
     }
 
     private static RuneEffectDefinition effect(RuneEffectType type, RuneDamageChannel channel) {

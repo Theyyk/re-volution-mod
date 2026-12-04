@@ -139,8 +139,9 @@ public final class RuneEffectBalanceService {
             if (collection == RuneCollectionId.COLLECTION_01) continue;
             for (int slot = 0; slot < 26; slot++) {
                 try {
-                    nativeEffects(collection, slot, 1, 0);
-                    nativeEffects(collection, slot, 4, 0);
+                    for (int rank = 1; rank <= 4; rank++) {
+                        nativeEffects(collection, slot, rank, 0);
+                    }
                 } catch (IllegalStateException invalid) {
                     result.add(collection.id() + "/slot_" + (slot + 1) + ": " + invalid.getMessage());
                 }

@@ -73,7 +73,7 @@ public final class RuneCombatServiceTest {
                     damageWithBothCollections.channel(RuneDamageChannel.POISON).multiplier
                             / damageWithFirstCollection.channel(RuneDamageChannel.POISON).multiplier,
                     1.0D),
-                    "pending C2 multiplier must not apply historic values");
+                    "C02 native multipliers must not be interpreted as historic POISON template");
             check(close(
                     damageWithBothCollections.allDamageMultiplier
                             / damageWithFirstCollection.allDamageMultiplier,
@@ -90,8 +90,8 @@ public final class RuneCombatServiceTest {
 
             rewardFixture[0] = true;
             RuneRewardBonusService rewards = new RuneRewardBonusService(players, enhancements);
-            check(close(rewards.percentFor(player, "coins"), 15.0D),
-                    "legacy C01 gold remains active with C02 selected");
+            check(close(rewards.percentFor(player, "coins"), 15.2D),
+                    "C01 hunter relic plus C02 PROVISIONAL gold; no generic template");
             check(close(rewards.percentFor(player, "rune_dust"), 0.0D),
                     "pending C02 resources not executable");
             check(close(rewards.percentFor(player, "rune_shards"), 0.0D),
@@ -100,8 +100,8 @@ public final class RuneCombatServiceTest {
                     "crystals remain excluded from rune resource rewards");
 
             activeCollection[0] = 0;
-            check(close(rewards.percentFor(player, "coins"), 15.0D),
-                    "C1 legacy hunter relic reward remains unchanged");
+            check(close(rewards.percentFor(player, "coins"), 15.2D),
+                    "active selection cannot disable C02 bonus");
             check(rewards.percentFor(player, "rune_dust") == 0.0D,
                     "C1 without a resource-reward rune does not inherit technical collection power");
             check(!combat.resolve(player, 100L).rageActive, "triggering hit starts without rage");
@@ -116,7 +116,7 @@ public final class RuneCombatServiceTest {
         } finally {
             if (previous == null) System.clearProperty(key); else System.setProperty(key, previous);
         }
-        System.out.println("C01 regression, legacy fallback and pending effect gate passed");
+        System.out.println("C01 regression, legacy fallback and native provisional boundary passed");
     }
 
     @SuppressWarnings("unchecked")

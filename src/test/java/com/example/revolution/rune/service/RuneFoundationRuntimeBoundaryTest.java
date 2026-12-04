@@ -47,7 +47,7 @@ public final class RuneFoundationRuntimeBoundaryTest {
         double coins = rewards.percentFor(player, "coins");
         assertTrue(click > 0.0D);
         assertTrue(coins > 0.0D);
-        assertNull(combat.resolveDamageStable(player).existing(RuneDamageChannel.DECAY));
+        assertNotNull(combat.resolveDamageStable(player).existing(RuneDamageChannel.DECAY));
         active[0] = 1;
         assertEquals(click, combat.resolveStable(player).clickFlat, 0.000001D);
         assertEquals(coins, rewards.percentFor(player, "coins"), 0.000001D);
