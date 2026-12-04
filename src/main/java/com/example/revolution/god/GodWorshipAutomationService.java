@@ -45,6 +45,7 @@ public final class GodWorshipAutomationService {
     private final Map<UUID, Long> lastRuntimeTickAt = new ConcurrentHashMap<>();
     private final Set<UUID> openMenus = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
     private GameplayEventSink gameplayEvents = GameplayEventSink.NONE;
+    private java.util.function.Function<UUID, BigDecimal> runeDurationMultiplier = uuid -> BigDecimal.ONE;
 
     public GodWorshipAutomationService(GodWorshipRepository repository, Policy policy) {
         if (repository == null || policy == null) throw new IllegalArgumentException("God automation dependencies are required");
@@ -54,6 +55,10 @@ public final class GodWorshipAutomationService {
 
     public void setGameplayEventSink(GameplayEventSink sink) {
         this.gameplayEvents = sink == null ? GameplayEventSink.NONE : sink;
+    }
+
+    public void setRuneDurationMultiplier(java.util.function.Function<UUID, BigDecimal> source) {
+        runeDurationMultiplier = source == null ? uuid -> BigDecimal.ONE : source;
     }
 
     public long processingIntervalMillis() { return policy.autoWorshipIntervalMillis(); }
@@ -203,7 +208,8 @@ public final class GodWorshipAutomationService {
             if (state == null || !policy.enabled(god) || state.phase != Phase.BUFF_ACTIVE
                     || state.buffActiveUntilMillis <= 0L) continue;
             long permanent = permanentDurationUnlocked ? policy.permanentDurationMillis(persistent.permanentDurationLevel) : 0L;
-            long duration = safeAdd(policy.buffDurationMillis(god), permanent);
+            long duration = safeAdd(GodWorshipRules.scaledBuffMillis(
+                    policy.buffDurationMillis(god), runeDurationMultiplier.apply(playerUuid)), permanent);
             long inferredStart = Math.max(0L, state.buffActiveUntilMillis - duration);
             long from = state.offeringSettledUntilMillis > 0L ? state.offeringSettledUntilMillis : inferredStart;
             long end = Math.min(nowMillis, state.buffActiveUntilMillis);
@@ -283,7 +289,8 @@ public final class GodWorshipAutomationService {
         if (linkedTrigger && preference.activationMode != ActivationMode.LINKED_TO_GOD) return 0;
 
         long permanent = permanentDurationUnlocked ? policy.permanentDurationMillis(persistent.permanentDurationLevel) : 0L;
-        GodWorshipRules.activate(state, nowMillis, policy.buffDurationMillis(god), permanent);
+        GodWorshipRules.activate(state, nowMillis, GodWorshipRules.scaledBuffMillis(
+                policy.buffDurationMillis(god), runeDurationMultiplier.apply(playerUuid)), permanent);
         state.offeringSettledUntilMillis = nowMillis;
         state.passiveChargeRemainder = BigDecimal.ZERO;
         emit(playerUuid, GameplayEventType.GOD_BUFF_ACTIVATE, god, BigDecimal.ONE);
