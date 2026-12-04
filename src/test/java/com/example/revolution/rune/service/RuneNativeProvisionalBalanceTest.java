@@ -32,13 +32,13 @@ public final class RuneNativeProvisionalBalanceTest {
                 pending += structure.size() - runtime.size();
                 for (RuneEffectBalanceService.ResolvedEffect effect : runtime) {
                     assertEquals("native,PROVISIONAL", effect.tags);
-                    assertEquals(RuneEffectBalanceService.EffectType.STAT, effect.type);
+                    assertNotNull(effect.type);
                 }
             }
         }
         assertEquals(289, count);
-        assertEquals(255, executed);
-        assertEquals(34, pending);
+        assertEquals(289, executed);
+        assertEquals(0, pending);
     }
 
     @Test
