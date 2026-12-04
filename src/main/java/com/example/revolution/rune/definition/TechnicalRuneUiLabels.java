@@ -41,6 +41,9 @@ public final class TechnicalRuneUiLabels {
             case "EFFECTIVENESS": return "Эффективность";
             case "TEMPORARY_EFFECT_DURATION": return "Длительность временного эффекта";
             case "ENHANCEMENT_EFFECTIVENESS": return "Эффективность усиления";
+            case "CLICK_CRIT_CHANCE": return "Шанс критического удара";
+            case "CLICK_CRIT_DAMAGE_MULTIPLIER": return "Критический урон при клике";
+            case "GOD_BUFF_DURATION_MULTIPLIER": return "Длительность баффов богов";
             default: return "Неизвестный технический эффект";
         }
     }
