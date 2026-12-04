@@ -17,7 +17,7 @@ public final class RuneTechnicalCatalogTest {
                     RuneTechnicalCatalog.EffectLabel label = RuneTechnicalCatalog.effects(collection, i).get(j);
                     assertEquals(effect.type.name(), label.type);
                     assertEquals(effect.damageChannel, label.channel);
-                    assertEquals(RuneEffectContractCatalog.pendingRuntime(effect.type), label.runtimeNoOp);
+                    assertTrue(label.runtimeNoOp, "C02-C07 have no approved numeric runtime");
                 }
             }
         }
