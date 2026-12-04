@@ -4,95 +4,69 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class RuneCollectionCatalogTest {
     @Test
-    void productionCatalogContainsSevenCollectionsWithTwentySixStableSlotsEach() {
+    void catalogHasExactLoreOrderAnd182StableSlots() {
         List<RuneCollectionDefinition> collections = RuneCollectionCatalog.all();
-        assertEquals(RuneLayoutDefinition.RUNE_COLLECTION_COUNT, collections.size());
-
-        for (RuneCollectionDefinition collection : collections) {
-            assertEquals(RuneLayoutDefinition.SLOTS_PER_COLLECTION, collection.runes.size(), collection.id.id());
-            Set<RuneSlotId> slots = new HashSet<>();
-            for (RuneDefinition rune : collection.runes) {
-                assertEquals(collection.id, rune.collectionId);
-                assertTrue(slots.add(rune.slotId), "duplicate slot in " + collection.id.id());
-                assertTrue(!rune.effects.isEmpty(), "missing effects for " + rune.identity());
+        assertEquals(7, collections.size());
+        Set<String> ids = new HashSet<>();
+        for (int c = 0; c < 7; c++) {
+            RuneCollectionDefinition collection = collections.get(c);
+            assertEquals(RuneCollectionId.values()[c], collection.id);
+            assertEquals(26, collection.runes.size());
+            for (int slot = 1; slot <= 26; slot++) {
+                RuneDefinition rune = collection.rune(RuneSlotId.ofOrdinal(slot));
+                assertNotNull(rune);
+                assertTrue(ids.add(rune.identity()), rune.identity());
+                assertFalse(rune.effects.isEmpty(), rune.identity());
             }
-            assertEquals(RuneLayoutDefinition.SLOTS_PER_COLLECTION, slots.size());
         }
+        assertEquals(182, ids.size());
     }
 
     @Test
-    void collectionOneKeepsExistingPrimaryContentNames() {
+    void collectionOneRemainsOnPrimaryGameplayContract() {
         RuneCollectionDefinition primary = RuneCollectionCatalog.get(RuneCollectionId.COLLECTION_01);
-        assertNotNull(primary);
         assertEquals("Кинжал убийцы", primary.rune(RuneSlotId.ofOrdinal(1)).displayName);
         assertEquals("Реликвия охотника", primary.rune(RuneSlotId.ofOrdinal(26)).displayName);
+        assertEquals(RuneEffectType.DAMAGE_FLAT, primary.rune(RuneSlotId.ofOrdinal(1)).effects.get(0).type);
+        assertEquals(RuneDamageChannel.CLICK, primary.rune(RuneSlotId.ofOrdinal(1)).effects.get(0).damageChannel);
     }
 
     @Test
-    void technicalCollectionsFollowAgreedReferenceChannelMapping() {
-        RuneReferenceTheme[] themes = RuneReferenceTheme.values();
-        RuneCollectionId[] ids = RuneCollectionId.values();
-        for (int index = 1; index < ids.length; index++) {
-            RuneCollectionDefinition collection = RuneCollectionCatalog.get(ids[index]);
-            RuneDamageChannel expected = themes[index].channel();
-            RuneEffectDefinition first = collection.rune(RuneSlotId.ofOrdinal(1)).effects.get(0);
-            assertEquals(RuneEffectType.DAMAGE_FLAT, first.type);
-            assertEquals(expected, first.damageChannel, ids[index].id());
-        }
+    void individualMultiChannelLoreEffectsAreRetained() {
+        RuneDefinition c02 = RuneCollectionCatalog.get(RuneCollectionId.COLLECTION_02)
+                .rune(RuneSlotId.ofOrdinal(1));
+        assertEquals(2, c02.effects.size());
+        assertEquals(RuneEffectType.DAMAGE_FLAT, c02.effects.get(0).type);
+        assertEquals(RuneDamageChannel.DECAY, c02.effects.get(0).damageChannel);
+        assertEquals(RuneEffectType.DAMAGE_MULTIPLIER, c02.effects.get(1).type);
+
+        RuneDefinition c03 = RuneCollectionCatalog.get(RuneCollectionId.COLLECTION_03)
+                .rune(RuneSlotId.ofOrdinal(1));
+        assertEquals(3, c03.effects.size());
+        assertEquals(RuneDamageChannel.POISON, c03.effects.get(0).damageChannel);
+        assertEquals(RuneDamageChannel.DECAY, c03.effects.get(1).damageChannel);
+        assertEquals(RuneDamageChannel.WITHER, c03.effects.get(2).damageChannel);
+
+        RuneDefinition c06 = RuneCollectionCatalog.get(RuneCollectionId.COLLECTION_06)
+                .rune(RuneSlotId.ofOrdinal(19));
+        assertEquals(2, c06.effects.size());
+        assertEquals(RuneEffectType.VULNERABILITY, c06.effects.get(0).type);
+        assertEquals(RuneEffectType.GOD_BUFF_DURATION_MULTIPLIER, c06.effects.get(1).type);
     }
 
     @Test
-    void technicalCatalogMatchesProductionTemplateSlotSemantics() {
-        RuneCollectionDefinition burning = RuneCollectionCatalog.get(RuneCollectionId.COLLECTION_06);
-
-        assertEquals(RuneEffectType.DAMAGE_FLAT,
-                burning.rune(RuneSlotId.ofOrdinal(7)).effects.get(0).type);
-        assertEquals(RuneEffectType.DAMAGE_MULTIPLIER,
-                burning.rune(RuneSlotId.ofOrdinal(8)).effects.get(0).type);
-        assertEquals(RuneEffectType.ALL_DAMAGE_MULTIPLIER,
-                burning.rune(RuneSlotId.ofOrdinal(12)).effects.get(0).type);
-
-        RuneDefinition proc = burning.rune(RuneSlotId.ofOrdinal(14));
-        assertEquals(2, proc.effects.size());
-        assertEquals(RuneEffectType.PROC_CHANCE, proc.effects.get(0).type);
-        assertEquals(RuneEffectType.PROC_DAMAGE_MULTIPLIER, proc.effects.get(1).type);
-
-        RuneEffectDefinition temporary = burning.rune(RuneSlotId.ofOrdinal(15)).effects.get(0);
-        assertEquals(RuneEffectType.TEMPORARY_DAMAGE_MULTIPLIER, temporary.type);
-        assertEquals("ALL_DAMAGE", temporary.targetSelector);
-
-        assertEquals(RuneEffectType.DELAYED_DAMAGE_BONUS,
-                burning.rune(RuneSlotId.ofOrdinal(20)).effects.get(0).type);
-        assertEquals(RuneEffectType.EFFECTIVENESS,
-                burning.rune(RuneSlotId.ofOrdinal(21)).effects.get(0).type);
-        assertEquals(RuneEffectType.TEMPORARY_EFFECT_DURATION,
-                burning.rune(RuneSlotId.ofOrdinal(22)).effects.get(0).type);
-        assertEquals(RuneEffectType.ENHANCEMENT_EFFECTIVENESS,
-                burning.rune(RuneSlotId.ofOrdinal(23)).effects.get(0).type);
-
-        RuneDefinition hybrid = burning.rune(RuneSlotId.ofOrdinal(24));
-        assertEquals(2, hybrid.effects.size());
-        assertEquals(RuneDamageChannel.BURNING, hybrid.effects.get(0).damageChannel);
-        assertEquals(RuneDamageChannel.CLICK, hybrid.effects.get(1).damageChannel);
-
-        RuneDefinition petXp = burning.rune(RuneSlotId.ofOrdinal(19));
-        assertEquals(RuneEffectType.PET_XP_MULTIPLIER, petXp.effects.get(0).type);
-
-        Set<RuneEffectType> types = new HashSet<>();
-        for (RuneCollectionDefinition collection : RuneCollectionCatalog.all()) {
-            for (RuneDefinition rune : collection.runes) {
-                for (RuneEffectDefinition effect : rune.effects) types.add(effect.type);
-            }
-        }
-        for (RuneEffectType type : RuneEffectType.values()) {
-            assertTrue(types.contains(type), "catalog misses generic effect type " + type);
-        }
+    void structuralNumbersAreNeutralAndMissingMechanicsMarkedPending() {
+        RuneDefinition c07 = RuneCollectionCatalog.get(RuneCollectionId.COLLECTION_07)
+                .rune(RuneSlotId.ofOrdinal(11));
+        assertEquals(RuneEffectType.PROC_CHANCE, c07.effects.get(0).type);
+        assertTrue(RuneEffectContractCatalog.pendingRuntime(c07.effects.get(0).type));
+        assertEquals(0.0D, c07.effects.get(0).value);
+        assertTrue(RuneEffectContractCatalog.pendingRuntime(RuneEffectType.PET_XP_MULTIPLIER));
+        assertTrue(RuneEffectContractCatalog.pendingRuntime(RuneEffectType.CLICK_CRIT_CHANCE));
+        assertTrue(RuneEffectContractCatalog.pendingRuntime(RuneEffectType.GOD_BUFF_DURATION_MULTIPLIER));
     }
 }
