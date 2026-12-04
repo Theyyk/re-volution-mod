@@ -35,6 +35,7 @@ public final class RuneEffectBalanceService {
         public final int index;
         public final EffectType type;
         public final String tags;
+        public final String stacking;
         public final String targetSelector;
         public final String trigger;
         public final String condition;
@@ -52,6 +53,7 @@ public final class RuneEffectBalanceService {
                 int index,
                 EffectType type,
                 String tags,
+                String stacking,
                 String targetSelector,
                 String trigger,
                 String condition,
@@ -67,6 +69,7 @@ public final class RuneEffectBalanceService {
             this.index = index;
             this.type = type;
             this.tags = tags;
+            this.stacking = stacking;
             this.targetSelector = targetSelector;
             this.trigger = trigger;
             this.condition = condition;
@@ -258,7 +261,7 @@ public final class RuneEffectBalanceService {
             }
             applied.add(new ResolvedEffect(
                     "native_" + collection.id() + "_" + slot, i + 1, runtimeType,
-                    "native,PROVISIONAL", effect.damageChannel == null ? "SELF" : effect.damageChannel.name(),
+                    "native,PROVISIONAL", stacking, effect.damageChannel == null ? "SELF" : effect.damageChannel.name(),
                     nativeRequired(key + "trigger"), nativeRequired(key + "condition"),
                     stat, false, 1.0D, primary, 0.0D, delay, duration, maxStacks));
         }
@@ -351,7 +354,7 @@ public final class RuneEffectBalanceService {
                     optionalDouble(namespace, prefix + "rank." + rank + ".duration_seconds", baseDuration),
                     "duration");
             int maxStacks = nonNegativeInt(optional(namespace, prefix + "max_stacks"), 0, "max stacks");
-            result.add(new ResolvedEffect(group, index, type, tags, target, trigger, condition, statType,
+            result.add(new ResolvedEffect(group, index, type, tags, null, target, trigger, condition, statType,
                     acceptsTargetedPower, targetedPowerScale, primary, secondary, delay, duration, maxStacks));
         }
         return Collections.unmodifiableList(result);
