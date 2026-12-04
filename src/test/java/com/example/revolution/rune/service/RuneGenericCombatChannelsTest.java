@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 public final class RuneGenericCombatChannelsTest {
     @Test
-    void unlockedBurningCollectionContributesGenericModifiersWithoutPetXpLeak() {
+    void unlockedPendingC06DoesNotExecuteHistoricGenericModifiers() {
         UUID player = UUID.randomUUID();
         PlayerRepository players = (PlayerRepository) Proxy.newProxyInstance(
                 PlayerRepository.class.getClassLoader(),
@@ -57,22 +57,12 @@ public final class RuneGenericCombatChannelsTest {
         RuneCombatService combat = new RuneCombatService(players, enhancements, new RuneCombatState());
         RuneDamageMath.Snapshot snapshot = combat.resolveDamageStable(player);
 
-        RuneDamageMath.ChannelStats burning = snapshot.existing(RuneDamageChannel.BURNING);
-        assertEquals(12.06D, burning.flat, 0.000001D,
-                "base 10 + enhanced delta 2 amplified by x1.03 enhancement effectiveness");
-        assertEquals(1.04D, burning.multiplier, 0.000001D);
-        assertEquals(1.03D, burning.effectivenessMultiplier, 0.000001D);
-        assertEquals(12.918672D,
-                RuneDamageMath.statusDamage(RuneDamageChannel.BURNING, snapshot), 0.000001D);
-
-        RuneDamageMath.ChannelStats click = snapshot.existing(RuneDamageChannel.CLICK);
-        assertEquals(1.02D, click.multiplier, 0.000001D);
-        assertEquals(0.0D, click.flat, 0.000001D);
-        assertEquals(1.0D, click.effectivenessMultiplier, 0.000001D);
-
+        assertNull(snapshot.existing(RuneDamageChannel.BURNING));
+        assertNull(snapshot.existing(RuneDamageChannel.CLICK));
         assertNull(snapshot.existing(RuneDamageChannel.DECAY));
-        // Slot 18 is PET_XP_MULTIPLIER. Its presence must not alter any damage channel.
-        assertEquals(2, snapshot.channels().size());
+        assertEquals(0, snapshot.channels().size(),
+                "pending C06 must not create active generic runtime stats");
+        assertEquals(0.0D, RuneDamageMath.statusDamage(RuneDamageChannel.BURNING, snapshot), 0.000001D);
     }
 
     private static Object defaultValue(Class<?> type) {

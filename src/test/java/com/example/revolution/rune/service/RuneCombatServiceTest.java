@@ -67,18 +67,18 @@ public final class RuneCombatServiceTest {
             check(close(
                     damageWithBothCollections.channel(RuneDamageChannel.POISON).flat
                             - damageWithFirstCollection.channel(RuneDamageChannel.POISON).flat,
-                    30.0D),
-                    "C2 Improved slot 0 contributes its fixed POISON flat value");
+                    0.0D),
+                    "pending C2 flat must not apply historic values");
             check(close(
                     damageWithBothCollections.channel(RuneDamageChannel.POISON).multiplier
                             / damageWithFirstCollection.channel(RuneDamageChannel.POISON).multiplier,
-                    1.15D),
-                    "C2 Improved capstone contributes its fixed POISON multiplier");
+                    1.0D),
+                    "pending C2 multiplier must not apply historic values");
             check(close(
                     damageWithBothCollections.allDamageMultiplier
                             / damageWithFirstCollection.allDamageMultiplier,
-                    1.05D),
-                    "C2 Improved capstone contributes its fixed all-damage multiplier");
+                    1.0D),
+                    "pending C2 all-damage must not apply historic values");
 
             collectionCount[0] = 2;
             activeCollection[0] = 1;
@@ -90,12 +90,12 @@ public final class RuneCombatServiceTest {
 
             rewardFixture[0] = true;
             RuneRewardBonusService rewards = new RuneRewardBonusService(players, enhancements);
-            check(close(rewards.percentFor(player, "coins"), 10.0D),
-                    "technical collection gold rune uses its own fixed collection definition");
-            check(close(rewards.percentFor(player, "rune_dust"), 10.0D),
-                    "technical collection resource rune is separate from gold rewards");
-            check(close(rewards.percentFor(player, "rune_shards"), 10.0D),
-                    "resource reward applies uniformly to canonical rune resources");
+            check(close(rewards.percentFor(player, "coins"), 15.0D),
+                    "legacy C01 gold remains active with C02 selected");
+            check(close(rewards.percentFor(player, "rune_dust"), 0.0D),
+                    "pending C02 resources not executable");
+            check(close(rewards.percentFor(player, "rune_shards"), 0.0D),
+                    "pending C02 resource numbers not executable");
             check(rewards.percentFor(player, "crystals") == 0.0D,
                     "crystals remain excluded from rune resource rewards");
 
@@ -116,7 +116,7 @@ public final class RuneCombatServiceTest {
         } finally {
             if (previous == null) System.clearProperty(key); else System.setProperty(key, previous);
         }
-        System.out.println("Fixed-channel rune combat, generic active-collection rewards and rage lifetime passed");
+        System.out.println("C01 regression, legacy fallback and pending effect gate passed");
     }
 
     @SuppressWarnings("unchecked")
