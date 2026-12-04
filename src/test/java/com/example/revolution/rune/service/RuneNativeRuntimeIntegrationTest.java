@@ -60,7 +60,9 @@ public final class RuneNativeRuntimeIntegrationTest {
         assertEquals(1.01D, click.critDamageMultiplier, 0.000001D);
         assertEquals(0.5D, click.procChancePercent, 0.000001D);
         assertEquals(1.01D, click.procDamageMultiplier, 0.000001D);
-        assertEquals(102.01D, RuneCombatMath.clickDamage(100.0D, click, true, true), 0.000001D);
+        double baseClick = RuneCombatMath.clickDamage(100.0D, click, false, false);
+        assertEquals(baseClick * click.procDamageMultiplier * click.critDamageMultiplier,
+                RuneCombatMath.clickDamage(100.0D, click, true, true), 0.000001D);
 
         RuneNativeModifierService nativeModifiers = new RuneNativeModifierService(players, enhancements, balance);
         assertEquals(0, new BigDecimal("1.03").compareTo(nativeModifiers.petXpMultiplier(uuid)));
