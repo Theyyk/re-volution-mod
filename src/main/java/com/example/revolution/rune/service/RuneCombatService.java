@@ -10,6 +10,7 @@ import com.example.revolution.rune.repository.RuneEnhancementRepository;
 import com.example.revolution.rune.repository.RuneRecord;
 import com.example.revolution.rune.rules.RuneCombatMath;
 import com.example.revolution.rune.rules.RuneDamageMath;
+import com.example.revolution.rune.rules.RuneEffectStacking;
 import com.example.revolution.rune.state.RuneCombatState;
 import com.example.revolution.rune.state.RuneInventory;
 import java.util.EnumMap;
@@ -27,6 +28,8 @@ public final class RuneCombatService {
         final RuneDamageMath.Snapshot damage = new RuneDamageMath.Snapshot();
         final Map<RuneDamageChannel, Double> temporaryDamageMultipliers =
                 new EnumMap<>(RuneDamageChannel.class);
+        double critChancePercent;
+        double critDamageMultiplier = 1.0D;
         double clickProcChancePercent;
         double clickProcDamageMultiplier = 1.0D;
         double temporaryAllDamageMultiplier = 1.0D;
@@ -125,11 +128,18 @@ public final class RuneCombatService {
             for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.runtimeEffects(
                     collectionId, rune, owned.layer, enhancementLevel)) {
                 RuneDamageChannel target = effectChannel(effect);
+                if (effect.type == RuneEffectBalanceService.EffectType.ENHANCEMENT_EFFECTIVENESS
+                        && target == null) {
+                    for (RuneDamageChannel channel : RuneDamageChannel.values()) {
+                        mergeEnhancement(enhancementEffectiveness, channel, effect);
+                    }
+                    continue;
+                }
                 if (target == null) continue;
                 if (effect.type == RuneEffectBalanceService.EffectType.EFFECTIVENESS) {
                     multiply(effectiveness, target, effect.primaryValue);
                 } else if (effect.type == RuneEffectBalanceService.EffectType.ENHANCEMENT_EFFECTIVENESS) {
-                    multiply(enhancementEffectiveness, target, effect.primaryValue);
+                    mergeEnhancement(enhancementEffectiveness, target, effect);
                 }
             }
         }
@@ -182,7 +192,23 @@ public final class RuneCombatService {
                         if (effect.acceptsTargetedPower) {
                             value += targetedBasePower.getOrDefault(effect.group, 0.0D) * effect.targetedPowerScale;
                         }
-                        accumulate(aggregate.damage, effect.statType, value);
+                        if (effect.statType == RuneStatType.CLICK_CRIT_CHANCE) {
+                            aggregate.critChancePercent = RuneEffectStacking.apply(
+                                    effect.stacking, aggregate.critChancePercent, value);
+                        } else if (effect.statType == RuneStatType.CLICK_CRIT_DAMAGE_MULTIPLIER) {
+                            aggregate.critDamageMultiplier = RuneEffectStacking.apply(
+                                    effect.stacking, aggregate.critDamageMultiplier, value);
+                        } else {
+                            accumulate(aggregate.damage, effect.statType, value);
+                        }
+                        break;
+                    case PROC_CHANCE:
+                        aggregate.clickProcChancePercent = RuneEffectStacking.apply(
+                                effect.stacking, aggregate.clickProcChancePercent, primary);
+                        break;
+                    case PROC_DAMAGE_MULTIPLIER:
+                        aggregate.clickProcDamageMultiplier = RuneEffectStacking.apply(
+                                effect.stacking, aggregate.clickProcDamageMultiplier, primary);
                         break;
                     case CLICK_DAMAGE_PROC:
                         if (collectionId == RuneCollectionId.COLLECTION_01
@@ -207,6 +233,7 @@ public final class RuneCombatService {
                     case ENHANCEMENT_EFFECTIVENESS:
                     case DELAYED_DAMAGE_BONUS:
                     case TEMPORARY_EFFECT_DURATION:
+                    case GOD_BUFF_DURATION_MULTIPLIER:
                     default:
                         break;
                 }
@@ -230,10 +257,17 @@ public final class RuneCombatService {
         }
         snapshot.allDamageVulnerabilityPercent = aggregate.damage.allDamageVulnerabilityPercent;
         snapshot.allDamageMultiplier = aggregate.damage.allDamageMultiplier;
+        snapshot.critChancePercent = aggregate.critChancePercent;
+        snapshot.critDamageMultiplier = aggregate.critDamageMultiplier;
         snapshot.procChancePercent = aggregate.clickProcChancePercent;
         snapshot.procDamageMultiplier = aggregate.clickProcDamageMultiplier;
         snapshot.rageMultiplier = aggregate.temporaryAllDamageMultiplier;
         return snapshot;
+    }
+
+    public boolean rollCrit(RuneCombatMath.Snapshot snapshot) {
+        if (snapshot == null || snapshot.critChancePercent <= 0.0D) return false;
+        return ThreadLocalRandom.current().nextDouble(100.0D) < Math.min(100.0D, snapshot.critChancePercent);
     }
 
     public boolean rollProc(RuneCombatMath.Snapshot snapshot) {
@@ -326,6 +360,19 @@ public final class RuneCombatService {
 
     private int enhancementLevel(int[] levels, int rune) {
         return levels != null && rune >= 0 && rune < levels.length ? Math.max(0, levels[rune]) : 0;
+    }
+
+    private void mergeEnhancement(Map<RuneDamageChannel, Double> values,
+                                  RuneDamageChannel channel,
+                                  RuneEffectBalanceService.ResolvedEffect effect) {
+        if (channel == null || effect == null) return;
+        double existing = values.getOrDefault(channel, 1.0D);
+        if (effect.stacking == null) {
+            multiply(values, channel, effect.primaryValue); // Existing C01/legacy path.
+        } else {
+            values.put(channel, RuneEffectStacking.apply(
+                    effect.stacking, existing, effect.primaryValue));
+        }
     }
 
     private void multiply(Map<RuneDamageChannel, Double> values, RuneDamageChannel channel, double multiplier) {

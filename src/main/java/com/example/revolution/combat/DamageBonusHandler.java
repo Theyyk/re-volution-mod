@@ -36,7 +36,8 @@ public class DamageBonusHandler {
             RuneCombatMath.Snapshot snapshot = combat.resolve(player.getUniqueID(), worldTick);
             if (snapshot != null) {
                 boolean procTriggered = combat.rollProc(snapshot);
-                double damage = RuneCombatMath.clickDamage(event.getAmount(), snapshot, procTriggered);
+                boolean criticalTriggered = combat.rollCrit(snapshot);
+                double damage = RuneCombatMath.clickDamage(event.getAmount(), snapshot, procTriggered, criticalTriggered);
                 event.setAmount((float) damage);
 
                 // Rage starts after the triggering hit, so this hit itself does not receive a newly-created buff.

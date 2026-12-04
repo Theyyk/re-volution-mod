@@ -12,6 +12,8 @@ import com.example.revolution.rune.state.RuneInventory;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +33,7 @@ public final class RuneTransientEffectRuntime {
         public final RuneDamageChannel channel;
         public final double multiplier;
         public final long delayTicks;
+        public final int maxStacks;
         public final String trigger;
         public final String condition;
 
@@ -40,6 +43,7 @@ public final class RuneTransientEffectRuntime {
                 RuneDamageChannel channel,
                 double multiplier,
                 long delayTicks,
+                int maxStacks,
                 String trigger,
                 String condition) {
             this.collectionId = collectionId;
@@ -47,6 +51,7 @@ public final class RuneTransientEffectRuntime {
             this.channel = channel;
             this.multiplier = multiplier;
             this.delayTicks = delayTicks;
+            this.maxStacks = maxStacks;
             this.trigger = trigger;
             this.condition = condition;
         }
@@ -120,7 +125,7 @@ public final class RuneTransientEffectRuntime {
                     if (multiplier <= 0.0D) continue;
                     result.add(new DelayedEffectDescriptor(
                             collectionId, rune, channel, multiplier, delayTicks,
-                            effect.trigger, effect.condition));
+                            effect.maxStacks, effect.trigger, effect.condition));
                 }
             }
         }
@@ -138,14 +143,29 @@ public final class RuneTransientEffectRuntime {
         if (player.world == null || target.world == null || player.world != target.world || player.world.isRemote) return;
 
         long now = player.world.getTotalWorldTime();
+        // Balance Core declares MAX stacking: select the strongest eligible effect per channel.
+        Map<RuneDamageChannel, DelayedEffectDescriptor> strongest =
+                new EnumMap<>(RuneDamageChannel.class);
         for (DelayedEffectDescriptor effect : resolveDelayedEffects(player.getUniqueID())) {
+            DelayedEffectDescriptor previous = strongest.get(effect.channel);
+            if (previous == null || effect.multiplier > previous.multiplier) {
+                strongest.put(effect.channel, effect);
+            }
+        }
+        for (DelayedEffectDescriptor effect : strongest.values()) {
+            int count = 0;
+            PendingDamage oldest = null;
+            for (PendingDamage existing : pending) {
+                if (existing.player == player && existing.target == target
+                        && existing.channel == effect.channel) {
+                    count++;
+                    if (oldest == null || existing.dueTick < oldest.dueTick) oldest = existing;
+                }
+            }
+            if (count >= effect.maxStacks && oldest != null) pending.remove(oldest);
             pending.add(new PendingDamage(
-                    player,
-                    target,
-                    effect.channel,
-                    effect.multiplier,
-                    now + effect.delayTicks,
-                    effect.condition));
+                    player, target, effect.channel, effect.multiplier,
+                    now + effect.delayTicks, effect.condition));
         }
     }
 

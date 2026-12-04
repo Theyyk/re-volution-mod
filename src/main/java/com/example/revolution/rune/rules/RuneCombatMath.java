@@ -19,6 +19,8 @@ public final class RuneCombatMath {
         public double poisonVulnerabilityPercent;
         public double allDamageVulnerabilityPercent;
         public double allDamageMultiplier = 1.0D;
+        public double critChancePercent;
+        public double critDamageMultiplier = 1.0D;
         public double procChancePercent;
         public double procDamageMultiplier = 1.0D;
         public boolean rageActive;
@@ -26,10 +28,16 @@ public final class RuneCombatMath {
     }
 
     public static double clickDamage(double vanillaClickDamage, Snapshot snapshot, boolean procTriggered) {
+        return clickDamage(vanillaClickDamage, snapshot, procTriggered, false);
+    }
+
+    public static double clickDamage(double vanillaClickDamage, Snapshot snapshot,
+                                     boolean procTriggered, boolean criticalTriggered) {
         if (snapshot == null) return RuneDamageMath.sanitize(vanillaClickDamage);
         RuneDamageMath.Snapshot generic = generic(snapshot);
         double click = RuneDamageMath.damage(vanillaClickDamage, RuneDamageChannel.CLICK, generic);
         if (procTriggered) click *= RuneDamageMath.safeMultiplier(snapshot.procDamageMultiplier);
+        if (criticalTriggered) click *= RuneDamageMath.safeMultiplier(snapshot.critDamageMultiplier);
         return RuneDamageMath.sanitize(click);
     }
 

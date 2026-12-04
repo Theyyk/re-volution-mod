@@ -37,6 +37,7 @@ public final class GodWorshipService {
     private final ResourceService resources;
     private final Policy policy;
     private GameplayEventSink gameplayEvents = GameplayEventSink.NONE;
+    private java.util.function.Function<UUID, BigDecimal> runeDurationMultiplier = uuid -> BigDecimal.ONE;
 
     public GodWorshipService(GodWorshipRepository repository, ResourceService resources, Policy policy) {
         if (repository == null || resources == null || policy == null)
@@ -45,6 +46,9 @@ public final class GodWorshipService {
     }
 
     public void setGameplayEventSink(GameplayEventSink sink) { gameplayEvents = sink == null ? GameplayEventSink.NONE : sink; }
+    public void setRuneDurationMultiplier(java.util.function.Function<UUID, BigDecimal> source) {
+        runeDurationMultiplier = source == null ? uuid -> BigDecimal.ONE : source;
+    }
 
     public synchronized MutationResult unlock(UUID playerUuid, GodId god) {
         if (!valid(playerUuid, god) || !policy.enabled(god)) return MutationResult.REJECTED;
@@ -91,7 +95,8 @@ public final class GodWorshipService {
             state.chargeProgress = Math.min(required, safeAdd(before, gain));
             if (state.chargeProgress >= required) {
                 long permanent = permanentDurationUnlocked ? policy.permanentDurationMillis(persistent.permanentDurationLevel) : 0L;
-                GodWorshipRules.activate(state, nowMillis, policy.buffDurationMillis(god), permanent);
+                GodWorshipRules.activate(state, nowMillis, GodWorshipRules.scaledBuffMillis(
+                        policy.buffDurationMillis(god), runeDurationMultiplier.apply(playerUuid)), permanent);
                 state.offeringSettledUntilMillis = nowMillis; state.passiveChargeRemainder = BigDecimal.ZERO;
                 emit(playerUuid, GameplayEventType.GOD_BUFF_ACTIVATE, god, BigDecimal.ONE);
             } else if (state.chargeProgress != before) {
