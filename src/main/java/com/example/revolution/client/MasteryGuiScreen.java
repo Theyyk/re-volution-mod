@@ -74,19 +74,21 @@ public final class MasteryGuiScreen extends GuiScreen {
             premium.enabled = unlocked && state.premiumPreserveAvailable && !MasteryClientState.pending();
             buttonList.add(premium);
         }
-        buttonList.add(new GuiButton(20, x + w - half - 12, active ? footerY - 26 : footerY, half, 20, "Обновить"));
-        // Exchange is a separate interface for the canonical existing Run Exchange service.
-        GuiButton exchange = new GuiControls.PanelButton(30, x + w - 95, y + 8, 85, 18, "Обмен");
-        exchange.enabled = !MasteryClientState.pending();
-        buttonList.add(exchange);
-        // Premium selector and Refresh share the same row without overlapping.
-        GuiButton refresh = buttonList.get(buttonList.size() - 1);
+        // Keep a direct Refresh reference; Exchange must remain in the header.
+        GuiButton refresh = new GuiButton(20, x + w - half - 12, active ? footerY - 26 : footerY,
+                half, 20, "Обновить");
         if (active) {
+            // Match the Premium row while retaining a gap and a panel-right margin.
             int premiumWidth = Math.min(180, Math.max(65, w - 120));
             refresh.width = Math.min(100, Math.max(60, w - premiumWidth - 27));
             refresh.x = x + w - refresh.width - 9;
-            refresh.enabled = !MasteryClientState.pending();
         }
+        refresh.enabled = !MasteryClientState.pending();
+        buttonList.add(refresh);
+        // Independent Exchange hitbox/position, unaffected by active-run resizing.
+        GuiButton exchange = new GuiControls.PanelButton(30, x + w - 95, y + 8, 85, 18, "Обмен");
+        exchange.enabled = !MasteryClientState.pending();
+        buttonList.add(exchange);
     }
 
     private static boolean contains(List<MasterySnapshotPacket.BranchEntry> list, String id) {
