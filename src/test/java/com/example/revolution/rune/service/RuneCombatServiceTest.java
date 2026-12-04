@@ -72,8 +72,8 @@ public final class RuneCombatServiceTest {
             check(close(
                     damageWithBothCollections.channel(RuneDamageChannel.POISON).multiplier
                             / damageWithFirstCollection.channel(RuneDamageChannel.POISON).multiplier,
-                    1.0D),
-                    "C02 native multipliers must not be interpreted as historic POISON template");
+                    1.002D),
+                    "C02 native slot 26 includes small PROVISIONAL POISON multiplier, not generic template");
             check(close(
                     damageWithBothCollections.allDamageMultiplier
                             / damageWithFirstCollection.allDamageMultiplier,
