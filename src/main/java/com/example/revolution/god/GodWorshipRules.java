@@ -41,6 +41,14 @@ public final class GodWorshipRules {
         state.cooldownUntilMillis = 0L;
     }
 
+    /** Scale the Balance-defined base duration without overflow; permanent duration remains additive. */
+    public static long scaledBuffMillis(long baseMillis, BigDecimal multiplier) {
+        if (baseMillis <= 0L) return 0L;
+        BigDecimal factor = multiplier == null ? BigDecimal.ONE : multiplier.max(BigDecimal.ZERO);
+        return BigDecimal.valueOf(baseMillis).multiply(factor)
+                .min(BigDecimal.valueOf(Long.MAX_VALUE)).longValue();
+    }
+
     /** Expired buffs enter cooldown at factual buff expiry, not at login/access time. */
     public static void normalize(State state, long nowMillis, long cooldownDurationMillis) {
         if (state == null || !state.unlocked) return;
