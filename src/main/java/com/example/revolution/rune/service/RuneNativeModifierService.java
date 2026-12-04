@@ -8,6 +8,7 @@ import com.example.revolution.rune.repository.RuneCollectionStateRepository;
 import com.example.revolution.rune.repository.RuneEnhancementRepository;
 import com.example.revolution.rune.repository.RuneRecord;
 import com.example.revolution.rune.state.RuneInventory;
+import com.example.revolution.rune.rules.RuneEffectStacking;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,7 +65,8 @@ public final class RuneNativeModifierService implements EffectResolver.Source {
                     boolean matches = type == null
                             ? effect.type == RuneEffectBalanceService.EffectType.STAT && effect.statType == stat
                             : effect.type == type;
-                    if (matches) total = total.add(BigDecimal.valueOf(effect.primaryValue).subtract(BigDecimal.ONE));
+                    if (matches) total = RuneEffectStacking.apply(
+                            effect.stacking, total, BigDecimal.valueOf(effect.primaryValue));
                 }
             }
         }
