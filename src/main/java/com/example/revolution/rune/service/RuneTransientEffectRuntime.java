@@ -108,7 +108,7 @@ public final class RuneTransientEffectRuntime {
                 RuneInventory.Entry owned = inventory.getBoost(rune);
                 if (owned == null) continue;
                 int enhancementLevel = enhancementLevel(levels, rune);
-                for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.effects(
+                for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.runtimeEffects(
                         collectionId, rune, owned.layer, enhancementLevel)) {
                     if (effect.type != RuneEffectBalanceService.EffectType.DELAYED_DAMAGE_BONUS) continue;
                     if (effect.trigger != null && !"HIT_MOB".equalsIgnoreCase(effect.trigger)) continue;

@@ -12,7 +12,7 @@ import com.example.revolution.rune.state.RuneInventory;
 import java.util.List;
 import java.util.UUID;
 
-/** Resolves server-authoritative rune reward stats for the player's active rune collection. */
+/** Resolves server-authoritative rune reward stats for the player's unlocked collections. */
 public final class RuneRewardBonusService {
     private final PlayerRepository players;
     private final RuneEnhancementRepository enhancements;
@@ -55,7 +55,7 @@ public final class RuneRewardBonusService {
                 if (owned == null) continue;
                 int enhancementLevel = enhancementLevels != null && rune < enhancementLevels.length
                         ? Math.max(0, enhancementLevels[rune]) : 0;
-                for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.effects(
+                for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.runtimeEffects(
                         collectionId, rune, owned.layer, enhancementLevel)) {
                     if (effect.type != RuneEffectBalanceService.EffectType.STAT
                             || effect.statType != targetType) continue;
@@ -77,10 +77,13 @@ public final class RuneRewardBonusService {
             }
             return result;
         }
-        // Non-fixed legacy/test storage has no unlocked-collection contract.
-        // Keep its existing active-collection fallback until the persistence adapter migrates.
-        RuneCollectionId active = RuneCollectionId.fromLegacyIndex(players.getActiveCollection(uuid));
-        if (active != null) result.add(active);
+        // Legacy collection presence is the only available acquired-collection
+        // signal. Match Combat; activeDeck is selection/display only.
+        java.util.List<String> names = players.getCollectionNames(uuid);
+        if (names == null) return result;
+        for (int i = 0; i < Math.min(names.size(), RuneCollectionId.values().length); i++) {
+            result.add(RuneCollectionId.fromLegacyIndex(i));
+        }
         return result;
     }
 }

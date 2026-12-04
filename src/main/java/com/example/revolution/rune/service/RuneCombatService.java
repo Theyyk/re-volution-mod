@@ -122,7 +122,7 @@ public final class RuneCombatService {
             RuneInventory.Entry owned = inventory.getBoost(rune);
             if (owned == null) continue;
             int enhancementLevel = enhancementLevel(enhancementLevels, rune);
-            for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.effects(
+            for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.runtimeEffects(
                     collectionId, rune, owned.layer, enhancementLevel)) {
                 RuneDamageChannel target = effectChannel(effect);
                 if (target == null) continue;
@@ -143,10 +143,10 @@ public final class RuneCombatService {
             RuneInventory.Entry owned = inventory.getBoost(rune);
             if (owned == null) continue;
             int enhancementLevel = enhancementLevel(enhancementLevels, rune);
-            List<RuneEffectBalanceService.ResolvedEffect> enhanced = effectBalance.effects(
+            List<RuneEffectBalanceService.ResolvedEffect> enhanced = effectBalance.runtimeEffects(
                     collectionId, rune, owned.layer, enhancementLevel);
             List<RuneEffectBalanceService.ResolvedEffect> base = enhancementLevel == 0
-                    ? enhanced : effectBalance.effects(collectionId, rune, owned.layer, 0);
+                    ? enhanced : effectBalance.runtimeEffects(collectionId, rune, owned.layer, 0);
             for (int index = 0; index < enhanced.size(); index++) {
                 RuneEffectBalanceService.ResolvedEffect effect = enhanced.get(index);
                 if (effect.type != RuneEffectBalanceService.EffectType.TARGETED_POWER) continue;
@@ -161,10 +161,10 @@ public final class RuneCombatService {
             RuneInventory.Entry owned = inventory.getBoost(rune);
             if (owned == null) continue;
             int enhancementLevel = enhancementLevel(enhancementLevels, rune);
-            List<RuneEffectBalanceService.ResolvedEffect> enhanced = effectBalance.effects(
+            List<RuneEffectBalanceService.ResolvedEffect> enhanced = effectBalance.runtimeEffects(
                     collectionId, rune, owned.layer, enhancementLevel);
             List<RuneEffectBalanceService.ResolvedEffect> base = enhancementLevel == 0
-                    ? enhanced : effectBalance.effects(collectionId, rune, owned.layer, 0);
+                    ? enhanced : effectBalance.runtimeEffects(collectionId, rune, owned.layer, 0);
             for (int index = 0; index < enhanced.size(); index++) {
                 RuneEffectBalanceService.ResolvedEffect effect = enhanced.get(index);
                 RuneEffectBalanceService.ResolvedEffect baseline = index < base.size() ? base.get(index) : effect;
@@ -256,7 +256,7 @@ public final class RuneCombatService {
                 RuneInventory.Entry owned = inventory.getBoost(rune);
                 if (owned == null) continue;
                 int enhancementLevel = enhancementLevel(enhancementLevels, rune);
-                for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.effects(
+                for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.runtimeEffects(
                         collectionId, rune, owned.layer, enhancementLevel)) {
                     if ((effect.type != RuneEffectBalanceService.EffectType.TEMPORARY_ALL_DAMAGE_MULTIPLIER
                             && effect.type != RuneEffectBalanceService.EffectType.TEMPORARY_DAMAGE_MULTIPLIER)
@@ -292,7 +292,7 @@ public final class RuneCombatService {
             RuneInventory.Entry owned = inventory.getBoost(rune);
             if (owned == null) continue;
             int enhancementLevel = enhancementLevel(enhancementLevels, rune);
-            for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.effects(
+            for (RuneEffectBalanceService.ResolvedEffect effect : effectBalance.runtimeEffects(
                     collectionId, rune, owned.layer, enhancementLevel)) {
                 if (effect.type != RuneEffectBalanceService.EffectType.TEMPORARY_EFFECT_DURATION) continue;
                 RuneDamageChannel durationTarget = effectChannel(effect);

@@ -36,3 +36,11 @@ Combat already aggregates unlocked collections. Switch-only and locked-collectio
 `RuneCollectionCatalogTest`, `RuneTechnicalCatalogTest`, `RuneRewardBonusAggregationTest`, existing C01 tests and Gameplay CI.
 
 No MongoDB writes, reset, DEV or PROD publication are part of this change.
+
+## R1 — Pre-merge numeric runtime boundary
+- Fixed defect: historical C02-C07 `technical_status` numerical effects must not execute under new slot semantics.
+- The `runtimeEffects()` read path is gated to C01 until new per-slot Balance data is approved; `effects()` remains for historical Balance inspection.
+- Combat, hit-triggered temporary bonuses, delayed damage and rewards use the gated path.
+- C01 behavior is unchanged. Legacy collection presence, not active tab, selects eligible collections.
+- All C02-C07 tooltip effects explicitly identify pending runtime execution. No new coefficients or formulas.
+- MAP-ACT-01(B) remains the target when future numerical contracts are approved; this R1 prevents false bonuses during the intermediate foundation.

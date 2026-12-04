@@ -23,6 +23,11 @@ public final class RuneEffectContractCatalog {
         return slots == null ? Collections.emptyList() : slots.getOrDefault(slot, Collections.emptyList());
     }
 
+    /** No new numeric values are authorized for C02-C07 yet. */
+    public static boolean numericRuntimeApproved(RuneCollectionId collectionId) {
+        return collectionId == RuneCollectionId.COLLECTION_01;
+    }
+
     public static boolean pendingRuntime(RuneEffectType type) {
         return type == RuneEffectType.CLICK_CRIT_CHANCE
                 || type == RuneEffectType.CLICK_CRIT_DAMAGE_MULTIPLIER

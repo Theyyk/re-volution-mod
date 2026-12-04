@@ -100,6 +100,19 @@ public final class RuneEffectBalanceService {
         return effects(legacyNamespace(statusId), slot, rank, enhancementLevel);
     }
 
+    /**
+     * Runtime execution gate: C02-C07 have approved structural identity but no
+     * approved per-slot numeric mapping. Their old technical_status Balance groups
+     * are retained for reference only; never execute them as new Lore-native effects.
+     */
+    public List<ResolvedEffect> runtimeEffects(
+            RuneCollectionId collectionId, int slot, int rank, int enhancementLevel) {
+        if (!com.example.revolution.rune.definition.RuneEffectContractCatalog.numericRuntimeApproved(collectionId)) {
+            return Collections.emptyList();
+        }
+        return effects(collectionId, slot, rank, enhancementLevel);
+    }
+
     public List<ResolvedEffect> effects(
             RuneCollectionId collectionId, int slot, int rank, int enhancementLevel) {
         return effects(collectionNamespace(collectionId), slot, rank, enhancementLevel);
