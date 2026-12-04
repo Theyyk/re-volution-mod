@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 public final class RuneGenericCombatChannelsTest {
     @Test
-    void unlockedPendingC06DoesNotExecuteHistoricGenericModifiers() {
+    void nativeC06ChannelsDoNotMasqueradeAsLegacyGenericChannels() {
         UUID player = UUID.randomUUID();
         PlayerRepository players = (PlayerRepository) Proxy.newProxyInstance(
                 PlayerRepository.class.getClassLoader(),
@@ -57,12 +57,15 @@ public final class RuneGenericCombatChannelsTest {
         RuneCombatService combat = new RuneCombatService(players, enhancements, new RuneCombatState());
         RuneDamageMath.Snapshot snapshot = combat.resolveDamageStable(player);
 
-        assertNull(snapshot.existing(RuneDamageChannel.BURNING));
-        assertNull(snapshot.existing(RuneDamageChannel.CLICK));
+        // Only matching native channel/type entries can execute. C06 slot 23
+        // (zero-based 22) has CLICK + BURNING + CURSE, not generic 26-slot types.
+        org.junit.jupiter.api.Assertions.assertNotNull(snapshot.existing(RuneDamageChannel.BURNING));
+        org.junit.jupiter.api.Assertions.assertNotNull(snapshot.existing(RuneDamageChannel.CLICK));
+        org.junit.jupiter.api.Assertions.assertNotNull(snapshot.existing(RuneDamageChannel.CURSE));
         assertNull(snapshot.existing(RuneDamageChannel.DECAY));
-        assertEquals(0, snapshot.channels().size(),
-                "pending C06 must not create active generic runtime stats");
-        assertEquals(0.0D, RuneDamageMath.statusDamage(RuneDamageChannel.BURNING, snapshot), 0.000001D);
+        assertEquals(3, snapshot.channels().size());
+        org.junit.jupiter.api.Assertions.assertTrue(snapshot.existing(RuneDamageChannel.BURNING).multiplier > 1.0D);
+        org.junit.jupiter.api.Assertions.assertTrue(snapshot.existing(RuneDamageChannel.CLICK).multiplier > 1.0D);
     }
 
     private static Object defaultValue(Class<?> type) {

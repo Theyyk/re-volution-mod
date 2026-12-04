@@ -49,7 +49,8 @@ public final class RuneTransientEffectRuntimeTest {
         assertEquals(0, resolved.size(), "pending C06 delayed template must not execute");
         assertEquals(1, effects.effects(RuneCollectionId.COLLECTION_06, 19, 2, 0).size(),
                 "historic Balance definition is preserved only for audit");
-        assertEquals(0, effects.runtimeEffects(RuneCollectionId.COLLECTION_06, 19, 2, 0).size());
+        assertEquals(1, effects.runtimeEffects(RuneCollectionId.COLLECTION_06, 19, 2, 0).size(),
+                "native C06 vulnerability is active, god-buff duration remains pending");
     }
 
     private static Object defaultValue(Class<?> type) {

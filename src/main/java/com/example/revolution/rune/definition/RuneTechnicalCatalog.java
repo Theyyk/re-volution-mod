@@ -43,8 +43,7 @@ public final class RuneTechnicalCatalog {
         List<EffectLabel> labels = new ArrayList<>();
         for (RuneEffectDefinition effect : RuneEffectContractCatalog.effects(id, RuneSlotId.fromLegacyIndex(runeIndex))) {
             labels.add(new EffectLabel(effect.type.name(), effect.damageChannel,
-                    !RuneEffectContractCatalog.numericRuntimeApproved(id)
-                            || RuneEffectContractCatalog.pendingRuntime(effect.type)));
+                    RuneEffectContractCatalog.pendingRuntime(effect.type)));
         }
         return Collections.unmodifiableList(labels);
     }

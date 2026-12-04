@@ -3,6 +3,10 @@ package com.example.revolution.rune.service;
 import com.example.revolution.balance.service.BalanceService;
 import com.example.revolution.rune.config.RuneStatusConfig;
 import com.example.revolution.rune.definition.RuneCollectionId;
+import com.example.revolution.rune.definition.RuneEffectContractCatalog;
+import com.example.revolution.rune.definition.RuneEffectDefinition;
+import com.example.revolution.rune.definition.RuneEffectType;
+import com.example.revolution.rune.definition.RuneSlotId;
 import com.example.revolution.rune.definition.RuneStatType;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -107,10 +111,180 @@ public final class RuneEffectBalanceService {
      */
     public List<ResolvedEffect> runtimeEffects(
             RuneCollectionId collectionId, int slot, int rank, int enhancementLevel) {
-        if (!com.example.revolution.rune.definition.RuneEffectContractCatalog.numericRuntimeApproved(collectionId)) {
+        if (collectionId == RuneCollectionId.COLLECTION_01) {
+            return effects(collectionId, slot, rank, enhancementLevel);
+        }
+        // Never fall back to technical_status: native components bind only to
+        // explicit, stable Balance Core slot/type keys.
+        try {
+            return nativeEffects(collectionId, slot, rank, enhancementLevel);
+        } catch (IllegalStateException invalidBalance) {
+            warnNativeOnce(collectionId, slot, invalidBalance.getMessage());
             return Collections.emptyList();
         }
-        return effects(collectionId, slot, rank, enhancementLevel);
+    }
+
+    private static final java.util.Set<String> WARNED_NATIVE =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static void warnNativeOnce(RuneCollectionId collectionId, int slot, String reason) {
+        String id = collectionId.id() + "/slot_" + (slot + 1) + ": " + reason;
+        if (WARNED_NATIVE.add(id)) System.err.println("[RCI-BAL-02] PROVISIONAL native effect disabled: " + id);
+    }
+
+    /** Validates the complete typed 289-component binding without executing gameplay effects. */
+    public List<String> nativeDiagnostics() {
+        List<String> result = new ArrayList<>();
+        for (RuneCollectionId collection : RuneCollectionId.values()) {
+            if (collection == RuneCollectionId.COLLECTION_01) continue;
+            for (int slot = 0; slot < 26; slot++) {
+                try {
+                    for (int rank = 1; rank <= 4; rank++) {
+                        nativeEffects(collection, slot, rank, 0);
+                    }
+                } catch (IllegalStateException invalid) {
+                    result.add(collection.id() + "/slot_" + (slot + 1) + ": " + invalid.getMessage());
+                }
+            }
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private List<ResolvedEffect> nativeEffects(
+            RuneCollectionId collection, int slot, int rank, int enhancementLevel) {
+        if (collection == null || slot < 0 || slot >= 26 || rank <= 0) return Collections.emptyList();
+        if (rank > 4) throw new IllegalStateException("unsupported native rank " + rank);
+        List<RuneEffectDefinition> structure = RuneEffectContractCatalog.effects(
+                collection, RuneSlotId.fromLegacyIndex(slot));
+        if (structure.isEmpty()) throw new IllegalStateException("missing native structural slot");
+        List<ResolvedEffect> applied = new ArrayList<>();
+        for (int i = 0; i < structure.size(); i++) {
+            RuneEffectDefinition effect = structure.get(i);
+            String binding = "runes." + collection.id() + ".native.slot." + slot + ".effect." + (i + 1) + ".";
+            String type = nativeRequired(binding + "type");
+            String channel = nativeRequired(binding + "channel");
+            String template = nativeRequired(binding + "template");
+            String expectedChannel = effect.damageChannel == null ? "NONE" : effect.damageChannel.name();
+            if (!type.equals(effect.type.name()) || !channel.equals(expectedChannel)
+                    || !template.equals(effect.type.name())) {
+                throw new IllegalStateException("structural binding mismatch " + binding);
+            }
+            String key = "runes.native.provisional." + template.toLowerCase(Locale.ROOT) + ".";
+            if (!"PROVISIONAL".equals(nativeRequired(key + "status"))) {
+                throw new IllegalStateException("missing PROVISIONAL marker " + key);
+            }
+            String runtime = nativeRequired(key + "runtime");
+            if (!"ACTIVE".equals(runtime) && !"PENDING".equals(runtime)) {
+                throw new IllegalStateException("invalid runtime state " + key + runtime);
+            }
+            String stacking = nativeRequired(key + "stacking");
+            nativeRequired(key + "units");
+            nativeRequired(key + "trigger");
+            nativeRequired(key + "condition");
+            String mode = nativeRequired(key + "enhancement_mode");
+            if (!"SCALE".equals(mode) && !"DELTA_FROM_ONE".equals(mode)) {
+                throw new IllegalStateException("invalid enhancement mode " + key);
+            }
+            if (!"SUM".equals(stacking) && !"PRODUCT".equals(stacking)
+                    && !"MAX".equals(stacking) && !"SUM_BONUS".equals(stacking)) {
+                throw new IllegalStateException("unsupported stacking " + key);
+            }
+            double step = nativeNumber(key + "enhancement_step");
+            double cap = nativeNumber(key + "cap");
+            double raw = nativeNumber(key + "rank." + rank + ".primary");
+            double delay = nativeNumber(key + "delay_seconds");
+            double duration = nativeNumber(key + "duration_seconds");
+            int maxStacks = nativeInteger(key + "max_stacks");
+            if (step < 0 || cap <= 0 || raw < 0 || raw > cap || delay < 0 || duration < 0 || maxStacks < 1) {
+                throw new IllegalStateException("invalid numeric bounds " + key);
+            }
+            // Only existing, supported consumers can execute; all other 34
+            // components stay PROVISIONAL/PENDING even with numeric test data.
+            boolean supported = effect.type == RuneEffectType.DAMAGE_FLAT
+                    || effect.type == RuneEffectType.DAMAGE_MULTIPLIER
+                    || effect.type == RuneEffectType.VULNERABILITY
+                    || effect.type == RuneEffectType.MONSTER_GOLD_MULTIPLIER
+                    || effect.type == RuneEffectType.MONSTER_RESOURCE_MULTIPLIER;
+            if ("ACTIVE".equals(runtime) != supported) {
+                throw new IllegalStateException("runtime readiness mismatch " + key);
+            }
+            if (!supported) continue;
+            // Balance Core chooses the policy. Existing Gameplay consumers
+            // implement only these combinations; reject any unsupported
+            // mutation instead of silently applying a different Java rule.
+            String supportedStacking = effect.type == RuneEffectType.DAMAGE_MULTIPLIER
+                    ? "PRODUCT" : "SUM";
+            if (!supportedStacking.equals(stacking)) {
+                throw new IllegalStateException("unsupported active stacking policy " + key + stacking);
+            }
+            double factor = 1.0D + Math.max(0, enhancementLevel) * step;
+            double scaled = "DELTA_FROM_ONE".equals(mode)
+                    ? 1.0D + (raw - 1.0D) * factor : raw * factor;
+            double primary = Math.min(cap, scaled);
+            if (!Double.isFinite(primary)) primary = cap;
+            RuneStatType stat;
+            switch (effect.type) {
+                case DAMAGE_FLAT:
+                    stat = nativeChannelStat(effect, "_DAMAGE_FLAT");
+                    break;
+                case DAMAGE_MULTIPLIER:
+                    stat = nativeChannelStat(effect, "_DAMAGE_MULTIPLIER");
+                    break;
+                case VULNERABILITY:
+                    stat = nativeChannelStat(effect, "_VULNERABILITY");
+                    break;
+                case MONSTER_GOLD_MULTIPLIER:
+                    stat = RuneStatType.COIN_REWARD_PERCENT;
+                    break;
+                case MONSTER_RESOURCE_MULTIPLIER:
+                    stat = RuneStatType.RESOURCE_REWARD_PERCENT;
+                    break;
+                default:
+                    throw new IllegalStateException("unexpected supported type " + effect.type);
+            }
+            applied.add(new ResolvedEffect(
+                    "native_" + collection.id() + "_" + slot, i + 1, EffectType.STAT,
+                    "native,PROVISIONAL", effect.damageChannel == null ? "SELF" : effect.damageChannel.name(),
+                    null, null, stat, false, 1.0D, primary, 0.0D, delay, duration, maxStacks));
+        }
+        return Collections.unmodifiableList(applied);
+    }
+
+    private RuneStatType nativeChannelStat(RuneEffectDefinition effect, String suffix) {
+        if (effect.damageChannel == null) {
+            throw new IllegalStateException("missing channel for " + effect.type);
+        }
+        try {
+            return RuneStatType.valueOf(effect.damageChannel.name() + suffix);
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalStateException("unmapped channel/stat type " + effect.damageChannel + suffix);
+        }
+    }
+
+    private String nativeRequired(String key) {
+        String raw = balance.getActiveSnapshot().getConfig().getValue(key);
+        if (raw == null || raw.trim().isEmpty()) throw new IllegalStateException("missing Balance Core key " + key);
+        return raw.trim();
+    }
+
+    private double nativeNumber(String key) {
+        String raw = nativeRequired(key);
+        try {
+            double value = Double.parseDouble(raw);
+            if (!Double.isFinite(value)) throw new NumberFormatException(raw);
+            return value;
+        } catch (NumberFormatException invalid) {
+            throw new IllegalStateException("invalid Balance Core number " + key);
+        }
+    }
+
+    private int nativeInteger(String key) {
+        String raw = nativeRequired(key);
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException invalid) {
+            throw new IllegalStateException("invalid Balance Core integer " + key);
+        }
     }
 
     public List<ResolvedEffect> effects(

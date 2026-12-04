@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public final class RuneRewardBonusAggregationTest {
     @Test
-    void pendingC02NumericalTemplatesNeverStackOrDisableC01() {
+    void provisionalNativeC02RewardsStackWithoutLegacyGenericLeak() {
         UUID player = UUID.randomUUID();
         int[] active = {0};
         Set<RuneCollectionId>[] unlocked = new Set[]{EnumSet.of(
@@ -46,15 +46,16 @@ public final class RuneRewardBonusAggregationTest {
                 com.example.revolution.balance.service.BalanceBootstrap.activateBundledDefaults());
         double c01 = balance.effects(RuneCollectionId.COLLECTION_01, 25, 1, 0).get(0).primaryValue;
         org.junit.jupiter.api.Assertions.assertFalse(balance.effects(RuneCollectionId.COLLECTION_02, 16, 1, 0).isEmpty());
-        assertEquals(0, balance.runtimeEffects(RuneCollectionId.COLLECTION_02, 16, 1, 0).size());
+        assertEquals(1, balance.runtimeEffects(RuneCollectionId.COLLECTION_02, 16, 1, 0).size());
+        double c02 = balance.runtimeEffects(RuneCollectionId.COLLECTION_02, 16, 1, 0).get(0).primaryValue;
 
-        assertEquals(c01, rewards.percentFor(player, "coins"), 0.000001D);
+        assertEquals(c01 + c02, rewards.percentFor(player, "coins"), 0.000001D);
         active[0] = 1;
-        assertEquals(c01, rewards.percentFor(player, "coins"), 0.000001D);
+        assertEquals(c01 + c02, rewards.percentFor(player, "coins"), 0.000001D);
         unlocked[0] = EnumSet.of(RuneCollectionId.COLLECTION_01);
         assertEquals(c01, rewards.percentFor(player, "coins"), 0.000001D);
         unlocked[0] = EnumSet.of(RuneCollectionId.COLLECTION_02);
-        assertEquals(0.0D, rewards.percentFor(player, "coins"), 0.000001D);
+        assertEquals(c02, rewards.percentFor(player, "coins"), 0.000001D);
     }
 
     private static Object defaultValue(Class<?> type) {
