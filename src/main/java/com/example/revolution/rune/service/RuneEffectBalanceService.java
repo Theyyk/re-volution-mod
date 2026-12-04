@@ -24,7 +24,10 @@ public final class RuneEffectBalanceService {
         DELAYED_DAMAGE_BONUS,
         TEMPORARY_DAMAGE_MULTIPLIER,
         TEMPORARY_EFFECT_DURATION,
-        ENHANCEMENT_EFFECTIVENESS
+        ENHANCEMENT_EFFECTIVENESS,
+        PROC_CHANCE,
+        PROC_DAMAGE_MULTIPLIER,
+        GOD_BUFF_DURATION_MULTIPLIER
     }
 
     public static final class ResolvedEffect {
@@ -198,22 +201,24 @@ public final class RuneEffectBalanceService {
             if (step < 0 || cap <= 0 || raw < 0 || raw > cap || delay < 0 || duration < 0 || maxStacks < 1) {
                 throw new IllegalStateException("invalid numeric bounds " + key);
             }
-            // Only existing, supported consumers can execute; all other 34
-            // components stay PROVISIONAL/PENDING even with numeric test data.
-            boolean supported = effect.type == RuneEffectType.DAMAGE_FLAT
-                    || effect.type == RuneEffectType.DAMAGE_MULTIPLIER
-                    || effect.type == RuneEffectType.VULNERABILITY
-                    || effect.type == RuneEffectType.MONSTER_GOLD_MULTIPLIER
-                    || effect.type == RuneEffectType.MONSTER_RESOURCE_MULTIPLIER;
-            if ("ACTIVE".equals(runtime) != supported) {
-                throw new IllegalStateException("runtime readiness mismatch " + key);
+            // RCI-MAP-03-B: every native type has a concrete server-side consumer.
+            // Reject unrecognised policies rather than inventing stacking behaviour.
+            if (!"ACTIVE".equals(runtime)) {
+                throw new IllegalStateException("native component is not runtime-ready " + key);
             }
-            if (!supported) continue;
-            // Balance Core chooses the policy. Existing Gameplay consumers
-            // implement only these combinations; reject any unsupported
-            // mutation instead of silently applying a different Java rule.
-            String supportedStacking = effect.type == RuneEffectType.DAMAGE_MULTIPLIER
-                    ? "PRODUCT" : "SUM";
+            String supportedStacking;
+            switch (effect.type) {
+                case DAMAGE_MULTIPLIER: supportedStacking = "PRODUCT"; break;
+                case PET_XP_MULTIPLIER:
+                case GOD_BUFF_DURATION_MULTIPLIER: supportedStacking = "SUM_BONUS"; break;
+                case CLICK_CRIT_CHANCE:
+                case CLICK_CRIT_DAMAGE_MULTIPLIER:
+                case PROC_CHANCE:
+                case PROC_DAMAGE_MULTIPLIER:
+                case DELAYED_DAMAGE_BONUS:
+                case ENHANCEMENT_EFFECTIVENESS: supportedStacking = "MAX"; break;
+                default: supportedStacking = "SUM"; break;
+            }
             if (!supportedStacking.equals(stacking)) {
                 throw new IllegalStateException("unsupported active stacking policy " + key + stacking);
             }
@@ -222,7 +227,8 @@ public final class RuneEffectBalanceService {
                     ? 1.0D + (raw - 1.0D) * factor : raw * factor;
             double primary = Math.min(cap, scaled);
             if (!Double.isFinite(primary)) primary = cap;
-            RuneStatType stat;
+            RuneStatType stat = null;
+            EffectType runtimeType = EffectType.STAT;
             switch (effect.type) {
                 case DAMAGE_FLAT:
                     stat = nativeChannelStat(effect, "_DAMAGE_FLAT");
@@ -239,13 +245,22 @@ public final class RuneEffectBalanceService {
                 case MONSTER_RESOURCE_MULTIPLIER:
                     stat = RuneStatType.RESOURCE_REWARD_PERCENT;
                     break;
+                case CLICK_CRIT_CHANCE: stat = RuneStatType.CLICK_CRIT_CHANCE; break;
+                case CLICK_CRIT_DAMAGE_MULTIPLIER: stat = RuneStatType.CLICK_CRIT_DAMAGE_MULTIPLIER; break;
+                case PET_XP_MULTIPLIER: stat = RuneStatType.PET_XP_MULTIPLIER; break;
+                case PROC_CHANCE: runtimeType = EffectType.PROC_CHANCE; break;
+                case PROC_DAMAGE_MULTIPLIER: runtimeType = EffectType.PROC_DAMAGE_MULTIPLIER; break;
+                case GOD_BUFF_DURATION_MULTIPLIER: runtimeType = EffectType.GOD_BUFF_DURATION_MULTIPLIER; break;
+                case DELAYED_DAMAGE_BONUS: runtimeType = EffectType.DELAYED_DAMAGE_BONUS; break;
+                case ENHANCEMENT_EFFECTIVENESS: runtimeType = EffectType.ENHANCEMENT_EFFECTIVENESS; break;
                 default:
-                    throw new IllegalStateException("unexpected supported type " + effect.type);
+                    throw new IllegalStateException("unhandled native effect " + effect.type);
             }
             applied.add(new ResolvedEffect(
-                    "native_" + collection.id() + "_" + slot, i + 1, EffectType.STAT,
+                    "native_" + collection.id() + "_" + slot, i + 1, runtimeType,
                     "native,PROVISIONAL", effect.damageChannel == null ? "SELF" : effect.damageChannel.name(),
-                    null, null, stat, false, 1.0D, primary, 0.0D, delay, duration, maxStacks));
+                    nativeRequired(key + "trigger"), nativeRequired(key + "condition"),
+                    stat, false, 1.0D, primary, 0.0D, delay, duration, maxStacks));
         }
         return Collections.unmodifiableList(applied);
     }
