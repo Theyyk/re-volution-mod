@@ -70,6 +70,40 @@ class ArchitectureGuardTest(unittest.TestCase):
             self.assertGreaterEqual(refresh_left, premium_right)
             self.assertLessEqual(refresh_left + refresh_width, w - 9)
 
+
+    def test_exchange_localization_contract(self):
+        root = Path(__file__).resolve().parents[2]
+        screen = (root / 'src/main/java/com/example/revolution/client/RunExchangeGuiScreen.java').read_text(encoding='utf-8')
+        catalogs = []
+        for language in ('ru_ru', 'en_us'):
+            source = (root / f'src/main/resources/assets/revolution/lang/{language}.lang').read_text(encoding='utf-8')
+            pairs = [line.split('=', 1) for line in source.splitlines()
+                     if line.startswith('revolution.exchange.')]
+            keys = [key for key, _ in pairs]
+            self.assertEqual(len(keys), len(set(keys)), language)
+            catalogs.append(dict(pairs))
+        self.assertEqual(set(catalogs[0]), set(catalogs[1]))
+        offers = ('pet_slot_fragments', 'coins_fragments', 'rune_dust_fragments',
+                  'shards_fragments', 'coins_crystals', 'rune_dust_crystals', 'shards_crystals')
+        responses = ('APPLIED', 'UNKNOWN_OFFER', 'DISABLED', 'LOCKED', 'NO_ACTIVE_RUN',
+                     'STALE_RUN', 'INSUFFICIENT_FRAGMENTS', 'INSUFFICIENT_CRYSTALS',
+                     'SLOT_LIMIT', 'INVALID_TARGET', 'UNKNOWN_ACTION', 'REPLAY_REJECTED',
+                     'INVALID_REQUEST', 'SERVER_ERROR')
+        for catalog in catalogs:
+            for offer in offers:
+                self.assertTrue(catalog.get('revolution.exchange.offer.' + offer))
+            for result in responses:
+                self.assertTrue(catalog.get('revolution.exchange.response.' + result.lower()))
+            for name in ('confirm', 'buy', 'refresh', 'back', 'locked', 'no_run',
+                         'active', 'waiting', 'page', 'balance', 'server', 'armed'):
+                self.assertTrue(catalog.get('revolution.exchange.' + name))
+        self.assertIn('I18n.format(key, args)', screen)
+        self.assertIn('request("purchase", offer.offerId)', screen)
+        self.assertIn('RunExchangeClientState.pending()', screen)
+        self.assertIn('state.runId.equals(armedRun)', screen)
+        self.assertNotIn('line(e.offerId +', screen)
+        self.assertNotIn('line("Сервер: " + state.response', screen)
+
     def test_resource_text_is_portable_and_binary_stays_exact(self):
         self.assertEqual(architecture.resource_digest('moss_turtle.palette.txt', b'palette\r\n'),
                          architecture.resource_digest('moss_turtle.palette.txt', b'palette\n'))
