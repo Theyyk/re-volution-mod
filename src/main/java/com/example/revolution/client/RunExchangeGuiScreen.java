@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.List;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.resources.I18n;
 
 /** Minimal Unified UI shell over the pre-existing RunExchangeService. */
 public final class RunExchangeGuiScreen extends GuiScreen {
@@ -42,7 +43,7 @@ public final class RunExchangeGuiScreen extends GuiScreen {
             RunExchangeSnapshotPacket.OfferEntry entry = offers.get(first + i);
             GuiButton buy = new GuiControls.PanelButton(100 + i, x + w - 99, y + 55 + i * 31,
                     91, 21, entry.offerId.equals(armedOffer) && state.runId.equals(armedRun)
-                        ? "Подтвердить" : "Купить");
+                        ? tr("revolution.exchange.confirm") : tr("revolution.exchange.buy"));
             buy.enabled = entry.available && runActive && !RunExchangeClientState.pending();
             buttonList.add(buy);
         }
@@ -52,11 +53,11 @@ public final class RunExchangeGuiScreen extends GuiScreen {
         next.enabled = (page + 1) * rows < offers.size();
         buttonList.add(prev);
         buttonList.add(next);
-        GuiButton sync = new GuiControls.PanelButton(22, x + 9, y + h - 26, (w - 27) / 2, 20, "Обновить");
+        GuiButton sync = new GuiControls.PanelButton(22, x + 9, y + h - 26, (w - 27) / 2, 20, tr("revolution.exchange.refresh"));
         sync.enabled = !RunExchangeClientState.pending();
         buttonList.add(sync);
         buttonList.add(new GuiControls.PanelButton(23, x + 18 + (w - 27) / 2, y + h - 26,
-                (w - 27) / 2, 20, "Назад к мастерству"));
+                (w - 27) / 2, 20, tr("revolution.exchange.back"));
     }
 
     @Override protected void actionPerformed(GuiButton button) throws IOException {
@@ -97,17 +98,17 @@ public final class RunExchangeGuiScreen extends GuiScreen {
         int x = left(), y = top(), w = panelWidth(), h = panelHeight();
         drawRect(x, y, x + w, y + h, 0xE018212B);
         drawRect(x, y, x + w, y + 2, 0xFF5E8FB3);
-        drawCenteredString(fontRenderer, "ОБМЕН ЗАБЕГА", width / 2, y + 9, 0xFFF1E2BD);
+        drawCenteredString(fontRenderer, tr("revolution.exchange.title"), width / 2, y + 9, 0xFFF1E2BD);
         RunExchangeSnapshotPacket state = RunExchangeClientState.snapshot();
         if (state == null) {
-            line("Ожидание состояния сервера...", x + 9, y + 27, w - 18, 0xFFD9C48B);
+            line(tr("revolution.exchange.waiting"), x + 9, y + 27, w - 18, 0xFFD9C48B);
         } else {
-            String status = !state.unlocked ? "Система заблокирована"
-                    : state.runId.isEmpty() ? "Требуется активный забег" : "Активный забег";
-            line(status + "  |  Фрагменты: " + state.fragments + "  |  Кристаллы: " + state.crystals,
+            String status = !state.unlocked ? tr("revolution.exchange.locked")
+                    : state.runId.isEmpty() ? tr("revolution.exchange.no_run") : tr("revolution.exchange.active");
+            line(tr("revolution.exchange.balance", status, state.fragments, state.crystals),
                     x + 9, y + 26, w - 18, 0xFFD8E1E9);
             if (!state.response.isEmpty())
-                line("Сервер: " + state.response, x + 9, y + 40, w - 18,
+                line(tr("revolution.exchange.server", responseText(state.response)), x + 9, y + 40, w - 18,
                         "APPLIED".equals(state.response) ? 0xFF89DBA4 : 0xFFE9CA8D);
         }
         List<RunExchangeSnapshotPacket.OfferEntry> offers = offers();
@@ -116,21 +117,70 @@ public final class RunExchangeGuiScreen extends GuiScreen {
             RunExchangeSnapshotPacket.OfferEntry e = offers.get(first + i);
             int ry = y + 54 + i * 31;
             drawRect(x + 7, ry, x + w - 7, ry + 28, 0x990B1119);
-            line(e.offerId + " — " + e.target, x + 13, ry + 3, w - 125,
+            line(offerName(e.offerId) + " — " + targetName(e.target), x + 13, ry + 3, w - 125,
                     e.available ? 0xFFE5EAF0 : 0xFFACB5BD);
             String detail = e.available || e.unavailableReason.isEmpty()
-                    ? e.cost + " " + e.paymentCurrency + " → " + e.reward
-                    : e.unavailableReason;
+                    ? e.cost + " " + currencyName(e.paymentCurrency) + " → " + rewardText(e)
+                    : reasonText(e.unavailableReason);
             line(detail, x + 13, ry + 15, w - 125,
                     e.available ? 0xFF89DBA4 : 0xFFE9CA8D);
         }
         if (state != null && !state.runId.equals(armedRun) && !armedRun.isEmpty()) clearArmed();
-        line("Страница " + (page + 1) + " / " + Math.max(1, (offers.size() + rowsPerPage() - 1) / rowsPerPage()),
+        line(tr("revolution.exchange.page", page + 1, Math.max(1, (offers.size() + rowsPerPage() - 1) / rowsPerPage())),
                 x + 89, y + h - 45, w - 100, 0xFFADB7C3);
         if (!armedOffer.isEmpty())
-            line("Повторное нажатие подтверждает покупку: " + armedOffer,
+            line(tr("revolution.exchange.armed", offerName(armedOffer)),
                     x + 9, y + h - 66, w - 18, 0xFFE9CA8D);
         super.drawScreen(mouseX, mouseY, partialTicks);
+    }
+
+    private static String tr(String key, Object... args) { return I18n.format(key, args); }
+
+    private static String offerName(String id) {
+        if ("pet_slot_fragments".equals(id) || "coins_fragments".equals(id)
+                || "rune_dust_fragments".equals(id) || "shards_fragments".equals(id)
+                || "coins_crystals".equals(id) || "rune_dust_crystals".equals(id)
+                || "shards_crystals".equals(id)) return tr("revolution.exchange.offer." + id);
+        return tr("revolution.exchange.offer.unknown");
+    }
+
+    private static String targetName(String target) {
+        if ("coins".equals(target)) return tr("revolution.exchange.target.coins");
+        if ("rune_dust".equals(target)) return tr("revolution.exchange.target.rune_dust");
+        if ("rune_shards".equals(target)) return tr("revolution.exchange.target.rune_shards");
+        if ("Дополнительный слот питомца".equals(target)) return tr("revolution.exchange.target.pet_slot");
+        return tr("revolution.exchange.target.unknown");
+    }
+
+    private static String currencyName(String currency) {
+        if ("FRAGMENTS".equals(currency)) return tr("revolution.exchange.currency.fragments");
+        if ("CRYSTALS".equals(currency)) return tr("revolution.exchange.currency.crystals");
+        return tr("revolution.exchange.currency.unknown");
+    }
+
+    private static String rewardText(RunExchangeSnapshotPacket.OfferEntry offer) {
+        return "pet_slot_fragments".equals(offer.offerId) && !"—".equals(offer.reward)
+                ? tr("revolution.exchange.reward.pet_slot") : offer.reward;
+    }
+
+    private static String reasonText(String reason) {
+        if ("Разблокируйте Run Exchange".equals(reason)) return tr("revolution.exchange.reason.locked");
+        if ("Требуется активный забег".equals(reason)) return tr("revolution.exchange.no_run");
+        if ("Предложение отключено".equals(reason)) return tr("revolution.exchange.reason.disabled");
+        if ("Предложение недоступно".equals(reason)) return tr("revolution.exchange.reason.unavailable");
+        if ("Недостаточно ресурсов".equals(reason)) return tr("revolution.exchange.reason.insufficient");
+        return tr("revolution.exchange.reason.unknown");
+    }
+
+    private static String responseText(String response) {
+        switch (response) {
+            case "APPLIED": case "UNKNOWN_OFFER": case "DISABLED": case "LOCKED":
+            case "NO_ACTIVE_RUN": case "STALE_RUN": case "INSUFFICIENT_FRAGMENTS":
+            case "INSUFFICIENT_CRYSTALS": case "SLOT_LIMIT": case "INVALID_TARGET":
+            case "UNKNOWN_ACTION": case "REPLAY_REJECTED": case "INVALID_REQUEST":
+            case "SERVER_ERROR": return tr("revolution.exchange.response." + response.toLowerCase(java.util.Locale.ROOT));
+            default: return tr("revolution.exchange.response.unknown");
+        }
     }
 
     private void line(String text, int x, int y, int maxWidth, int color) {
