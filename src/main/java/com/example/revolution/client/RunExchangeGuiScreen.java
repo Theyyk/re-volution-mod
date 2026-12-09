@@ -57,7 +57,7 @@ public final class RunExchangeGuiScreen extends GuiScreen {
         sync.enabled = !RunExchangeClientState.pending();
         buttonList.add(sync);
         buttonList.add(new GuiControls.PanelButton(23, x + 18 + (w - 27) / 2, y + h - 26,
-                (w - 27) / 2, 20, tr("revolution.exchange.back"));
+                (w - 27) / 2, 20, tr("revolution.exchange.back")));
     }
 
     @Override protected void actionPerformed(GuiButton button) throws IOException {
